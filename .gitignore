@@ -1,0 +1,21 @@
+# Databases & Runtime Data
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Secrets & Environment Variables
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+.wrangler/
+
+# OS & Editor Noise
+.DS_Store
+Thumbs.db
+desktop.ini

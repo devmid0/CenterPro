@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>سنتر برو | لوحة تحكم مالك المنصة</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('centerpro_theme');
+        if (t !== 'dark' && t !== 'light') {
+          t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.dataset.theme = t;
+        document.documentElement.style.colorScheme = t;
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/css/fonts.css?v=20261217b" />
+  <link rel="stylesheet" href="/css/tokens.css?v=20261217b" />
+  <link rel="stylesheet" href="/css/admin.css?v=20261217b" />
+</head>
+<body class="sa-body">
+  <!-- Global Toast Container -->
+  <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- ======================================================================
+       Founder / Super-Admin Login View (#sa-login-screen)
+       ====================================================================== -->
+  <section id="sa-login-screen" aria-label="تسجيل دخول مالك المنصة">
+    <div class="auth-theme-bar">
+      <button type="button" class="btn btn-secondary btn-sm theme-toggle-btn" data-theme-toggle aria-pressed="false" aria-label="التبديل للوضع الليلي">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <span class="theme-toggle-text">الوضع الليلي</span>
+      </button>
+    </div>
+    <div class="sa-auth-card">
+      <div class="sa-founder-pill">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+        </svg>
+        مركز قيادة مالك المنصة — Super Admin
+      </div>
+
+      <div class="sa-auth-brand">
+        <div class="sa-auth-badge" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="sa-auth-title">دخول مالك منصة سنتر برو</h1>
+          <p class="sa-auth-subtitle">إدارة المشتركين، الاشتراكات الشهرية، الصلاحيات والتحصيل</p>
+        </div>
+      </div>
+
+      <form id="sa-login-form" class="sa-auth-form" novalidate>
+        <div class="field">
+          <label for="sa-username">اسم المستخدم للمالك</label>
+          <input id="sa-username" name="username" type="text" class="ltr-num" autocomplete="username" placeholder="اسم المستخدم" required />
+        </div>
+
+        <div class="field">
+          <label for="sa-password">كلمة المرور</label>
+          <input id="sa-password" name="password" type="password" class="ltr-num" autocomplete="current-password" placeholder="••••••••" required />
+        </div>
+
+        <button id="sa-login-btn" type="submit" class="btn btn-primary btn-lg" style="width:100%;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+            <polyline points="10 17 15 12 10 7"/>
+            <line x1="15" y1="12" x2="3" y2="12"/>
+          </svg>
+          دخول إلى مركز القيادة
+        </button>
+      </form>
+
+      <div class="sa-auth-footer">
+        <a href="/">العودة للصفحة الرئيسية</a>
+        <a href="/app.html">دخول إدارة السناتر</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       Founder Executive Command Center Shell (#sa-shell)
+       ====================================================================== -->
+  <div id="sa-shell" class="hidden">
+    <!-- Sticky Executive Header -->
+    <header class="sa-header">
+      <div class="sa-container sa-header-inner">
+        <div class="sa-brand">
+          <div class="sa-brand-mark" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <path d="M9 12l2 2 4-4"/>
+            </svg>
+          </div>
+          <div class="sa-brand-text">
+            <div class="sa-brand-title-row">
+              <h2 class="sa-brand-title">سنتر برو — مركز قيادة المنصة</h2>
+              <span class="sa-executive-tag">حساب المؤسس</span>
+            </div>
+            <span class="sa-brand-sub">إدارة العملاء، الباقات، التفعيل الفوري، وسجل التحصيل المركزي</span>
+          </div>
+        </div>
+
+        <div class="sa-header-actions">
+          <button id="sa-new-client-btn" type="button" class="btn btn-primary btn-sm">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            إضافة عميل جديد
+          </button>
+
+          <button id="sa-export-csv-btn" type="button" class="btn sa-btn-dark btn-sm">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            تصدير <span class="ltr-num">CSV</span>
+          </button>
+
+          <button id="sa-change-pass-btn" type="button" class="btn sa-btn-dark btn-sm">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            تغيير كلمة المرور
+          </button>
+
+          <a href="/" class="btn sa-btn-dark btn-sm">الصفحة الرئيسية</a>
+
+          <button type="button" class="btn btn-secondary btn-sm theme-toggle-btn sa-btn-dark" data-theme-toggle aria-pressed="false" aria-label="التبديل للوضع الليلي">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            <span class="theme-toggle-text">الوضع الليلي</span>
+          </button>
+
+          <button id="sa-logout-btn" type="button" class="btn sa-btn-danger-outline btn-sm">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+            خروج
+          </button>
+        </div>
+      </div>
+
+      <!-- Subtle Executive Status Bar -->
+      <div class="sa-status-bar">
+        <div class="sa-container sa-status-bar-inner">
+          <div class="sa-status-group">
+            <span class="sa-live-indicator">
+              <span class="sa-live-dot" aria-hidden="true"></span>
+              النظام المركزي متصل ويعمل بكفاءة
+            </span>
+            <span class="sa-admin-chip">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                <circle cx="12" cy="7" r="4"/>
+              </svg>
+              مرحباً، <strong id="sa-admin-name">الألفي</strong>
+            </span>
+          </div>
+          <span class="ltr-num" style="color:#94a3b8;">CenterPro Control Plane · EGP</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="sa-container sa-main">
+      <!-- 1. Responsive 5-Card KPI Grid -->
+      <section aria-label="المؤشرات التنفيذية للمنصة">
+        <div id="sa-kpi-grid">
+          <article class="sa-kpi-card sa-kpi-card--accent">
+            <div class="sa-kpi-top">
+              <span class="sa-kpi-label">إجمالي المشتركين</span>
+              <span class="sa-kpi-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg>
+              </span>
+            </div>
+            <strong class="sa-kpi-value ltr-num">0</strong>
+            <span class="sa-kpi-meta">السناتر والمدرسين المسجلين</span>
+          </article>
+
+          <article class="sa-kpi-card">
+            <div class="sa-kpi-top">
+              <span class="sa-kpi-label">الدخل الشهري المتكرر (<span class="ltr-num">MRR</span>)</span>
+              <span class="sa-kpi-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+              </span>
+            </div>
+            <strong class="sa-kpi-value tabular"><span class="ltr-num">0</span> ج.م</strong>
+            <span class="sa-kpi-meta">قيمة الاشتراكات الشهرية الفعّالة</span>
+          </article>
+
+          <article class="sa-kpi-card">
+            <div class="sa-kpi-top">
+              <span class="sa-kpi-label">التحصيل الفعلي</span>
+              <span class="sa-kpi-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+              </span>
+            </div>
+            <strong class="sa-kpi-value tabular"><span class="ltr-num">0</span> ج.م</strong>
+            <span class="sa-kpi-meta">إجمالي دفعات الاشتراكات المسجلة</span>
+          </article>
+
+          <article class="sa-kpi-card">
+            <div class="sa-kpi-top">
+              <span class="sa-kpi-label">إجمالي الطلاب</span>
+              <span class="sa-kpi-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              </span>
+            </div>
+            <strong class="sa-kpi-value ltr-num">0</strong>
+            <span class="sa-kpi-meta">على مستوى جميع السناتر</span>
+          </article>
+
+          <article class="sa-kpi-card sa-kpi-card--warn">
+            <div class="sa-kpi-top">
+              <span class="sa-kpi-label">اشتراكات قربت تنتهي</span>
+              <span class="sa-kpi-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              </span>
+            </div>
+            <strong class="sa-kpi-value ltr-num">0</strong>
+            <span class="sa-kpi-meta">تستحق المتابعة والتجديد</span>
+          </article>
+        </div>
+      </section>
+
+      <!-- 2. Split Analytical Grid: Plan Breakdown & Expiring Renewals -->
+      <section class="sa-analytics-grid" aria-label="تحليل الباقات وتنبيهات التجديد">
+        <article class="sa-card">
+          <div class="sa-card-head">
+            <div>
+              <h3 class="sa-card-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+                  <line x1="18" y1="20" x2="18" y2="10"/>
+                  <line x1="12" y1="20" x2="12" y2="4"/>
+                  <line x1="6" y1="20" x2="6" y2="14"/>
+                </svg>
+                توزيع الباقات التجارية وحصة الإيراد
+              </h3>
+              <p class="sa-card-subtitle">مقارنة أعداد المشتركين والدخل الشهري لكل باقة بالجنيه المصري</p>
+            </div>
+            <span class="badge badge-primary">3 باقات تجارية</span>
+          </div>
+
+          <div id="sa-plan-breakdown">
+            <div class="sa-empty-state">جاري تحميل توزيع الباقات...</div>
+          </div>
+        </article>
+
+        <article class="sa-card">
+          <div class="sa-card-head">
+            <div>
+              <h3 class="sa-card-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                  <line x1="12" y1="9" x2="12" y2="13"/>
+                  <line x1="12" y1="17" x2="12.01" y2="17"/>
+                </svg>
+                تنبيهات التجديد والاشتراكات القريبة
+              </h3>
+              <p class="sa-card-subtitle">تذكير فوري عبر واتساب أو تسجيل دفعة تجديد بنقرة واحدة</p>
+            </div>
+            <span class="badge badge-warning">متابعة التجديد</span>
+          </div>
+
+          <div id="sa-expiring-list">
+            <div class="sa-empty-state">جاري فحص مواعيد انتهاء الاشتراكات...</div>
+          </div>
+        </article>
+      </section>
+
+      <!-- 3. Tenants Directory + Filters -->
+      <section class="sa-card" aria-label="إدارة العملاء والسناتر">
+        <div class="sa-card-head">
+          <div>
+            <h3 class="sa-card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                <circle cx="8.5" cy="7" r="4"/>
+                <line x1="20" y1="8" x2="20" y2="14"/>
+                <line x1="23" y1="11" x2="17" y2="11"/>
+              </svg>
+              دليل السناتر والمشتركين (<span class="ltr-num">Tenants</span>)
+            </h3>
+            <p class="sa-card-subtitle">بحث فوري، تعديل الباقات والموديولات، فتح المساحة أو تسجيل تحصيل الاشتراك</p>
+          </div>
+        </div>
+
+        <div class="sa-filter-bar">
+          <div class="sa-search-wrap">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input id="sa-search" type="search" placeholder="ابحث باسم السنتر، الرابط (slug)، المادة أو رقم الواتساب..." aria-label="البحث عن مشترك" />
+          </div>
+
+          <select id="sa-filter-plan" aria-label="تصفية حسب الباقة">
+            <option value="all">كل الباقات</option>
+            <option value="basic">الباقة الأساسية (350 ج.م)</option>
+            <option value="pro">الباقة الاحترافية (750 ج.م)</option>
+            <option value="enterprise">باقة السناتر (1,450 ج.م)</option>
+          </select>
+
+          <select id="sa-filter-status" aria-label="تصفية حسب حالة الاشتراك">
+            <option value="all">كل الحالات</option>
+            <option value="active">نشط</option>
+            <option value="trial">تجريبي</option>
+            <option value="past_due">متأخر السداد</option>
+            <option value="suspended">موقوف</option>
+          </select>
+
+          <select id="sa-filter-type" aria-label="تصفية حسب نوع الحساب">
+            <option value="all">كل الحسابات</option>
+            <option value="live">عملاء فعليون</option>
+            <option value="demo">حسابات ديمو</option>
+          </select>
+        </div>
+
+        <div class="sa-table-wrap">
+          <table class="sa-data-table">
+            <thead>
+              <tr>
+                <th>السنتر / المشترك</th>
+                <th>الباقة</th>
+                <th>الحالة</th>
+                <th>الاشتراك الشهري</th>
+                <th>تاريخ الانتهاء</th>
+                <th>الطلاب / الفروع</th>
+                <th>الواتساب</th>
+                <th>إجراءات التحكم</th>
+              </tr>
+            </thead>
+            <tbody id="sa-tenants-tbody">
+              <tr>
+                <td colspan="8" style="text-align:center;color:var(--text-muted);padding:1.5rem;">
+                  جاري تحميل قائمة السناتر...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 4. Tabbed Bottom Section: Subscription Payments & Founder Audit Log -->
+      <section class="sa-card" aria-label="سجل المدفوعات وسجل نشاط مالك المنصة">
+        <div class="sa-tabs-bar" role="tablist" aria-label="السجلات المركزية">
+          <button id="sa-tab-payments-btn" type="button" class="sa-tab-btn is-active" role="tab" aria-selected="true" aria-controls="sa-payments-panel">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="2" y="5" width="20" height="14" rx="2"/>
+              <line x1="2" y1="10" x2="22" y2="10"/>
+            </svg>
+            سجل دفعات الاشتراكات
+          </button>
+
+          <button id="sa-tab-audit-btn" type="button" class="sa-tab-btn" role="tab" aria-selected="false" aria-controls="sa-audit-panel">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
+            </svg>
+            سجل نشاط مالك المنصة
+          </button>
+        </div>
+
+        <div id="sa-payments-panel" role="tabpanel" aria-labelledby="sa-tab-payments-btn">
+          <div class="sa-table-wrap">
+            <table class="sa-data-table">
+              <thead>
+                <tr>
+                  <th>التاريخ</th>
+                  <th>السنتر / العميل</th>
+                  <th>الباقة</th>
+                  <th>المبلغ المدفوع</th>
+                  <th>المدة</th>
+                  <th>طريقة الدفع</th>
+                  <th>ملاحظات</th>
+                </tr>
+              </thead>
+              <tbody id="sa-payments-tbody">
+                <tr>
+                  <td colspan="7" style="text-align:center;color:var(--text-muted);padding:1.4rem;">
+                    جاري تحميل سجل دفعات الاشتراكات...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="sa-audit-panel" class="hidden" role="tabpanel" aria-labelledby="sa-tab-audit-btn">
+          <div class="sa-table-wrap">
+            <table class="sa-data-table">
+              <thead>
+                <tr>
+                  <th>التوقيت</th>
+                  <th>المنفّذ</th>
+                  <th>الإجراء</th>
+                  <th>السنتر المستهدف</th>
+                  <th>التفاصيل</th>
+                </tr>
+              </thead>
+              <tbody id="sa-audit-tbody">
+                <tr>
+                  <td colspan="5" style="text-align:center;color:var(--text-muted);padding:1.4rem;">
+                    جاري تحميل سجل نشاط مالك المنصة...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ======================================================================
+       Modal 1: Manage Tenant (#sa-manage-modal)
+       ====================================================================== -->
+  <div id="sa-manage-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sa-manage-title">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="sa-manage-title">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          إدارة السنتر وتعديل الاشتراك والصلاحيات
+        </h3>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal aria-label="إغلاق">✕</button>
+      </div>
+
+      <form id="sa-manage-form">
+        <input id="sa-m-tenant-id" type="hidden" />
+        <div class="modal-body">
+          <div class="sa-form-grid-2">
+            <div class="field">
+              <label for="sa-m-brand">اسم السنتر / العلامة التجارية</label>
+              <input id="sa-m-brand" type="text" required />
+            </div>
+
+            <div class="field">
+              <label for="sa-m-whatsapp">رقم الواتساب</label>
+              <input id="sa-m-whatsapp" type="tel" class="ltr-num" placeholder="2010XXXXXXXX" />
+            </div>
+          </div>
+
+          <div class="sa-form-grid-2">
+            <div class="field">
+              <label for="sa-m-primary">اللون الأساسي للعلامة البيضاء</label>
+              <input id="sa-m-primary" type="color" value="#0f766e" />
+            </div>
+
+            <div class="field">
+              <label for="sa-m-accent">اللون الثانوي</label>
+              <input id="sa-m-accent" type="color" value="#d97706" />
+            </div>
+          </div>
+
+          <div class="sa-section-divider">الباقة وحالة الاشتراك</div>
+
+          <div class="sa-form-grid-2">
+            <div class="field">
+              <label for="sa-m-plan">الباقة</label>
+              <select id="sa-m-plan">
+                <option value="basic">الباقة الأساسية (350 ج.م)</option>
+                <option value="pro">الباقة الاحترافية (750 ج.م)</option>
+                <option value="enterprise">باقة السناتر (1,450 ج.م)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="sa-m-status">حالة الاشتراك</label>
+              <select id="sa-m-status">
+                <option value="active">نشط (ساري)</option>
+                <option value="trial">تجريبي (فترة تجربة)</option>
+                <option value="past_due">متأخر السداد</option>
+                <option value="suspended">موقوف مؤقتاً</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="sa-form-grid-2">
+            <div class="field">
+              <label for="sa-m-price">السعر الشهري المخصص (ج.م)</label>
+              <input id="sa-m-price" type="number" min="0" step="1" class="ltr-num" placeholder="750" />
+            </div>
+
+            <div class="field">
+              <label for="sa-m-expires">تاريخ انتهاء الاشتراك</label>
+              <input id="sa-m-expires" type="date" class="ltr-num" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="sa-m-notes">ملاحظات داخلية عن العميل</label>
+            <textarea id="sa-m-notes" rows="2" placeholder="أي اتفاق خاص بالسعر أو الفروع أو الدعم الفني..."></textarea>
+          </div>
+
+          <div class="sa-section-divider">تخصيص الموديولات المفعّلة للسنتر</div>
+          <div id="sa-m-modules-grid" class="sa-modules-grid">
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="students" /><span>شؤون الطلاب والكارنيهات</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="attendance" /><span>الحضور الذكي والاسكانر</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="billing" /><span>الحسابات والريسيت 80mm</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="exams" /><span>الامتحانات وبنك الأسئلة</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="rooms" /><span>القاعات والجدول الأسبوعي</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="inventory" /><span>مخزون الملازم والكتب</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="hr_shifts" /><span>الورديات ومرتبات المدرسين</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="crm" /><span>التواصل والواتساب CRM</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="branches" /><span>إدارة الفروع المتعددة</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="ai_insights" /><span>مؤشرات التسرب الذكية</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="security_offline" /><span>الأمان والنسخ والأوفلاين</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="portal" /><span>بوابة الطالب وولي الأمر</span></label>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>إلغاء</button>
+          <button id="sa-manage-save-btn" type="submit" class="btn btn-primary">حفظ التعديلات</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       Modal 2: Record Subscription Payment (#sa-payment-modal)
+       ====================================================================== -->
+  <div id="sa-payment-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sa-payment-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="sa-payment-title">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+            <rect x="2" y="5" width="20" height="14" rx="2"/>
+            <line x1="2" y1="10" x2="22" y2="10"/>
+          </svg>
+          تسجيل دفعة اشتراك وتجديد المدة
+        </h3>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal aria-label="إغلاق">✕</button>
+      </div>
+
+      <form id="sa-payment-form">
+        <input id="sa-p-tenant-id" type="hidden" />
+        <div class="modal-body">
+          <div class="sa-payment-target-banner">
+            العميل المحدد: <strong id="sa-p-tenant-label">—</strong>
+          </div>
+
+          <div class="sa-form-grid-2">
+            <div class="field">
+              <label for="sa-p-amount">المبلغ المحصل (ج.م)</label>
+              <input id="sa-p-amount" type="number" min="1" step="0.01" class="ltr-num" placeholder="750" required />
+            </div>
+
+            <div class="field">
+              <label for="sa-p-months">عدد شهور التجديد</label>
+              <input id="sa-p-months" type="number" min="1" max="36" step="1" value="1" class="ltr-num" required />
+            </div>
+          </div>
+
+          <div class="sa-form-grid-2">
+            <div class="field">
+              <label for="sa-p-plan">الباقة المجددة</label>
+              <select id="sa-p-plan">
+                <option value="basic">الباقة الأساسية (350 ج.م)</option>
+                <option value="pro">الباقة الاحترافية (750 ج.م)</option>
+                <option value="enterprise">باقة السناتر (1,450 ج.م)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="sa-p-method">طريقة التحصيل</label>
+              <select id="sa-p-method">
+                <option value="instapay">إنستا باي (InstaPay)</option>
+                <option value="vodafone_cash">فودافون كاش</option>
+                <option value="cash">نقدي (كاش)</option>
+                <option value="bank_transfer">تحويل بنكي</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="sa-p-notes">رقم العملية / ملاحظات التحصيل</label>
+            <textarea id="sa-p-notes" rows="2" placeholder="مثال: تحويل إنستا باي مرجع #90412 — تم التجديد شهرياً"></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>إلغاء</button>
+          <button id="sa-payment-submit-btn" type="submit" class="btn btn-primary">تأكيد التحصيل وتجديد الاشتراك</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       Modal 3: Create New Client Tenant (#sa-create-modal)
+       ====================================================================== -->
+  <div id="sa-create-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sa-create-title">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="sa-create-title">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+            <circle cx="8.5" cy="7" r="4"/>
+            <line x1="20" y1="8" x2="20" y2="14"/>
+            <line x1="23" y1="11" x2="17" y2="11"/>
+          </svg>
+          إنشاء عميل / سنتر جديد وتجهيز حسابه
+        </h3>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal aria-label="إغلاق">✕</button>
+      </div>
+
+      <form id="sa-create-form">
+        <div class="modal-body">
+          <div class="sa-section-divider">1. الهوية والبيانات الأساسية</div>
+          <div class="sa-form-grid-2">
+            <div class="field">
+              <label for="sa-c-brand">اسم السنتر / المدرس</label>
+              <input id="sa-c-brand" type="text" placeholder="مثال: سنتر النخبة التعليمي" required />
+            </div>
+
+            <div class="field">
+              <label for="sa-c-slug">الرابط المختصر (<span class="ltr-num">slug</span>)</label>
+              <input id="sa-c-slug" type="text" class="ltr-num" placeholder="el-nokhba" required />
+            </div>
+          </div>
+
+          <div class="sa-form-grid-2">
+            <div class="field">
+              <label for="sa-c-subject">التخصص / المادة</label>
+              <input id="sa-c-subject" type="text" placeholder="مثال: رياضيات وفيزياء - ثانوي" />
+            </div>
+
+            <div class="field">
+              <label for="sa-c-whatsapp">رقم الواتساب</label>
+              <input id="sa-c-whatsapp" type="tel" class="ltr-num" placeholder="2010XXXXXXXX" />
+            </div>
+          </div>
+
+          <div class="sa-form-grid-3">
+            <div class="field">
+              <label for="sa-c-primary">اللون الأساسي</label>
+              <input id="sa-c-primary" type="color" value="#0f766e" />
+            </div>
+
+            <div class="field">
+              <label for="sa-c-accent">اللون الثانوي</label>
+              <input id="sa-c-accent" type="color" value="#d97706" />
+            </div>
+
+            <div class="field">
+              <label for="sa-c-branches">الفروع (مفصولة بفاصلة)</label>
+              <input id="sa-c-branches" type="text" value="الفرع الرئيسي" placeholder="الدقي، مدينة نصر" />
+            </div>
+          </div>
+
+          <div class="sa-section-divider">2. الباقة والاشتراك المالي</div>
+          <div class="sa-form-grid-2">
+            <div class="field">
+              <label for="sa-c-plan">الباقة</label>
+              <select id="sa-c-plan">
+                <option value="basic">الباقة الأساسية (350 ج.م)</option>
+                <option value="pro" selected>الباقة الاحترافية (750 ج.م)</option>
+                <option value="enterprise">باقة السناتر (1,450 ج.م)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="sa-c-status">حالة الاشتراك الأولية</label>
+              <select id="sa-c-status">
+                <option value="active" selected>نشط (ساري)</option>
+                <option value="trial">تجريبي (فترة تجربة)</option>
+                <option value="past_due">متأخر السداد</option>
+                <option value="suspended">موقوف</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="sa-form-grid-2">
+            <div class="field">
+              <label for="sa-c-price">السعر الشهري (ج.م)</label>
+              <input id="sa-c-price" type="number" min="0" step="1" value="750" class="ltr-num" />
+            </div>
+
+            <div class="field">
+              <label for="sa-c-months">مدة الاشتراك المبدئية (بالشهور)</label>
+              <input id="sa-c-months" type="number" min="1" max="36" step="1" value="1" class="ltr-num" />
+            </div>
+          </div>
+
+          <label class="sa-checkbox-inline">
+            <input id="sa-c-record-payment" type="checkbox" checked />
+            <span>تسجيل دفعة اشتراك تلقائياً في سجل المدفوعات عند الإنشاء</span>
+          </label>
+
+          <div class="sa-section-divider">3. حساب مدير السنتر (المالك)</div>
+          <div class="sa-form-grid-3">
+            <div class="field">
+              <label for="sa-c-owner-name">الاسم بالكامل</label>
+              <input id="sa-c-owner-name" type="text" placeholder="م/ محمود إبراهيم" required />
+            </div>
+
+            <div class="field">
+              <label for="sa-c-owner-user">اسم المستخدم</label>
+              <input id="sa-c-owner-user" type="text" class="ltr-num" value="admin" required />
+            </div>
+
+            <div class="field">
+              <label for="sa-c-owner-pass">كلمة المرور</label>
+              <input id="sa-c-owner-pass" type="password" class="ltr-num" placeholder="••••••" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="sa-c-notes">ملاحظات على الحساب</label>
+            <textarea id="sa-c-notes" rows="2" placeholder="تفاصيل الاتفاق أو ميعاد التدريب مع السكرتارية..."></textarea>
+          </div>
+
+          <div class="sa-section-divider">4. الموديولات المفعّلة</div>
+          <div id="sa-c-modules-grid" class="sa-modules-grid">
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="students" checked /><span>شؤون الطلاب والكارنيهات</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="attendance" checked /><span>الحضور الذكي والاسكانر</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="billing" checked /><span>الحسابات والريسيت 80mm</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="exams" checked /><span>الامتحانات وبنك الأسئلة</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="rooms" /><span>القاعات والجدول الأسبوعي</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="inventory" checked /><span>مخزون الملازم والكتب</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="hr_shifts" /><span>الورديات ومرتبات المدرسين</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="crm" checked /><span>التواصل والواتساب CRM</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="branches" /><span>إدارة الفروع المتعددة</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="ai_insights" /><span>مؤشرات التسرب الذكية</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="security_offline" /><span>الأمان والنسخ والأوفلاين</span></label>
+            <label class="sa-module-check"><input type="checkbox" data-sa-module="portal" checked /><span>بوابة الطالب وولي الأمر</span></label>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>إلغاء</button>
+          <button id="sa-create-submit-btn" type="submit" class="btn btn-primary">إنشاء السنتر وتفعيل الحساب</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       Modal 4: Delete Tenant Confirmation (#sa-delete-modal)
+       ====================================================================== -->
+  <div id="sa-delete-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sa-delete-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="sa-delete-title">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2.2" aria-hidden="true">
+            <polyline points="3 6 5 6 21 6"/>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+          </svg>
+          تأكيد حذف السنتر نهائياً
+        </h3>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal aria-label="إغلاق">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <input id="sa-d-tenant-id" type="hidden" />
+        <div class="sa-danger-box">
+          تحذير: أنت على وشك حذف السنتر <strong id="sa-d-tenant-name">—</strong> وجميع بياناته (الطلاب، الحضور، الفواتير، الموظفين، والامتحانات) نهائياً ولا يمكن التراجع عن هذه الخطوة.
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal>تراجع</button>
+        <button id="sa-delete-confirm-btn" type="button" class="btn btn-danger">تأكيد الحذف النهائي</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       Modal 5: Change Founder Password (#sa-password-modal)
+       ====================================================================== -->
+  <div id="sa-password-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sa-password-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="sa-password-title">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          تغيير كلمة مرور مالك المنصة
+        </h3>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal aria-label="إغلاق">✕</button>
+      </div>
+
+      <form id="sa-password-form">
+        <div class="modal-body">
+          <div class="field">
+            <label for="sa-old-pass">كلمة المرور الحالية</label>
+            <input id="sa-old-pass" type="password" class="ltr-num" autocomplete="current-password" required />
+          </div>
+
+          <div class="field">
+            <label for="sa-new-pass">كلمة المرور الجديدة</label>
+            <input id="sa-new-pass" type="password" class="ltr-num" autocomplete="new-password" minlength="6" placeholder="6 أحرف أو أرقام على الأقل" required />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>إلغاء</button>
+          <button id="sa-pass-submit-btn" type="submit" class="btn btn-primary">تحديث كلمة المرور</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/core.js?v=20261217b"></script>
+  <script src="/js/admin.js?v=20261217b"></script>
+</body>
+</html>

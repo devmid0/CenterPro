@@ -1,0 +1,1620 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>سنتر برو | لوحة إدارة السنتر</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('centerpro_theme');
+        if (t !== 'dark' && t !== 'light') {
+          t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.dataset.theme = t;
+        document.documentElement.style.colorScheme = t;
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/css/fonts.css?v=20261217b" />
+  <link rel="stylesheet" href="/css/tokens.css?v=20261217b" />
+  <link rel="stylesheet" href="/css/app.css?v=20261217b" />
+</head>
+<body>
+  <!-- Global Toast Container -->
+  <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Global Loading Banner -->
+  <div id="app-loading-banner" class="hidden" role="status">
+    <span class="spinner-dot" aria-hidden="true"></span>
+    <span>جاري تحميل بيانات السنتر...</span>
+  </div>
+
+  <!-- ======================================================================
+       Auth Screen (#auth-screen)
+       ====================================================================== -->
+  <section id="auth-screen" aria-label="تسجيل دخول الإدارة">
+    <div class="auth-theme-bar">
+      <button type="button" class="btn btn-secondary btn-sm theme-toggle-btn" data-theme-toggle aria-pressed="false" aria-label="التبديل للوضع الليلي">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <span class="theme-toggle-text">الوضع الليلي</span>
+      </button>
+    </div>
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="auth-brand-badge" aria-hidden="true">CP</div>
+        <div>
+          <h1 class="auth-title">تسجيل دخول الإدارة والسكرتارية</h1>
+          <p class="auth-subtitle">ادخل بحسابك للوصول إلى لوحة تشغيل السنتر</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="auth-form" novalidate>
+        <div class="field">
+          <label for="login-username">اسم المستخدم</label>
+          <input id="login-username" name="username" type="text" class="ltr-num" autocomplete="username" placeholder="admin" required />
+        </div>
+
+        <div class="field">
+          <label for="login-password">كلمة المرور</label>
+          <input id="login-password" name="password" type="password" class="ltr-num" autocomplete="current-password" placeholder="••••••••" required />
+        </div>
+
+        <div id="login-demo-hint" class="demo-hint-box">
+          اختر سنتر تجريبي من <a href="/">الصفحة الرئيسية</a> أو اكتب بيانات دخول حسابك.
+        </div>
+
+        <button id="login-submit-btn" type="submit" class="btn btn-primary btn-lg" style="width:100%;">
+          دخول إلى لوحة التحكم
+        </button>
+      </form>
+
+      <div class="auth-footer-links">
+        <a href="/">العودة للرئيسية</a>
+        <a href="/portal.html">بوابة الطالب وولي الأمر</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       Main Workspace Shell (#workspace-shell)
+       ====================================================================== -->
+  <div id="workspace-shell" class="hidden">
+    <!-- Sticky Top Header -->
+    <header class="app-header">
+      <div class="header-start">
+        <button id="mobile-menu-btn" type="button" class="btn btn-secondary btn-icon" aria-label="فتح القائمة الجانبية">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+
+        <div id="brand-badge" aria-hidden="true">CP</div>
+
+        <div class="brand-meta">
+          <h2 id="brand-title">سنتر برو</h2>
+          <span id="brand-plan-pill" class="badge badge-primary">الباقة الاحترافية</span>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="header-branch-wrap">
+          <label for="branch-filter-select" class="sr-only">تصفية حسب الفرع</label>
+          <select id="branch-filter-select" aria-label="اختيار الفرع">
+            <option value="all">كل الفروع</option>
+          </select>
+        </div>
+
+        <label class="offline-toggle-chip" title="محاكاة انقطاع الإنترنت واختبار الطابور المحلي">
+          <input id="offline-sim-toggle" type="checkbox" />
+          <span>وضع أوفلاين</span>
+          <span id="offline-queue-badge" class="badge badge-warning ltr-num">0</span>
+        </label>
+
+        <button id="sync-now-btn" type="button" class="btn btn-soft btn-sm">
+          مزامنة الآن
+        </button>
+
+        <span id="current-user-chip">المستخدم</span>
+
+        <a id="open-portal-link" href="/portal.html" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
+          بوابة الطالب
+        </a>
+
+        <button type="button" class="btn btn-secondary btn-sm theme-toggle-btn" data-theme-toggle aria-pressed="false" aria-label="التبديل للوضع الليلي">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <span class="theme-toggle-text">الوضع الليلي</span>
+        </button>
+
+        <button id="logout-btn" type="button" class="btn btn-ghost btn-sm text-danger">
+          خروج
+        </button>
+      </div>
+    </header>
+
+    <div class="app-body">
+      <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+      <!-- RTL Collapsible Sidebar -->
+      <aside id="app-sidebar" class="app-sidebar" aria-label="القائمة الجانبية">
+        <div class="sidebar-section-label">وحدات التشغيل</div>
+        <nav id="nav-list">
+          <button type="button" class="nav-item-btn is-active" data-nav-view="dashboard">
+            <span class="nav-item-main">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+              <span>الرئيسية والمؤشرات</span>
+            </span>
+            <span class="nav-lock-tag">مقفول</span>
+          </button>
+
+          <button type="button" class="nav-item-btn" data-nav-view="students">
+            <span class="nav-item-main">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span>الطلاب والكارنيهات</span>
+            </span>
+            <span class="nav-lock-tag">مقفول</span>
+          </button>
+
+          <button type="button" class="nav-item-btn" data-nav-view="attendance">
+            <span class="nav-item-main">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+              <span>الحضور الذكي والاسكانر</span>
+            </span>
+            <span class="nav-lock-tag">مقفول</span>
+          </button>
+
+          <button type="button" class="nav-item-btn" data-nav-view="billing">
+            <span class="nav-item-main">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+              <span>الحسابات والريسيت</span>
+            </span>
+            <span class="nav-lock-tag">مقفول</span>
+          </button>
+
+          <button type="button" class="nav-item-btn" data-nav-view="exams">
+            <span class="nav-item-main">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              <span>الامتحانات و OMR</span>
+            </span>
+            <span class="nav-lock-tag">مقفول</span>
+          </button>
+
+          <button type="button" class="nav-item-btn" data-nav-view="rooms">
+            <span class="nav-item-main">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              <span>القاعات والجدول</span>
+            </span>
+            <span class="nav-lock-tag">مقفول</span>
+          </button>
+
+          <button type="button" class="nav-item-btn" data-nav-view="inventory">
+            <span class="nav-item-main">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              <span>مخزون الملازم</span>
+            </span>
+            <span class="nav-lock-tag">مقفول</span>
+          </button>
+
+          <button type="button" class="nav-item-btn" data-nav-view="hr_shifts">
+            <span class="nav-item-main">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span>الورديات والمرتبات</span>
+            </span>
+            <span class="nav-lock-tag">مقفول</span>
+          </button>
+
+          <button type="button" class="nav-item-btn" data-nav-view="crm">
+            <span class="nav-item-main">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <span>التواصل والواتساب</span>
+            </span>
+            <span class="nav-lock-tag">مقفول</span>
+          </button>
+
+          <button type="button" class="nav-item-btn" data-nav-view="branches">
+            <span class="nav-item-main">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg>
+              <span>إدارة الفروع</span>
+            </span>
+            <span class="nav-lock-tag">مقفول</span>
+          </button>
+
+          <button type="button" class="nav-item-btn" data-nav-view="ai_insights">
+            <span class="nav-item-main">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              <span>مؤشرات التسرب الذكية</span>
+            </span>
+            <span class="nav-lock-tag">مقفول</span>
+          </button>
+
+          <button type="button" class="nav-item-btn" data-nav-view="security_offline">
+            <span class="nav-item-main">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <span>الأمان والنسخ</span>
+            </span>
+            <span class="nav-lock-tag">مقفول</span>
+          </button>
+
+          <button type="button" class="nav-item-btn" data-nav-view="package_settings">
+            <span class="nav-item-main">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <span>الباقة والموديولات</span>
+            </span>
+            <span class="nav-lock-tag">مقفول</span>
+          </button>
+        </nav>
+      </aside>
+
+      <!-- Main Workspace Views -->
+      <main class="app-main">
+        <!-- Module Locked Upsell Banner -->
+        <div id="module-locked-banner" class="hidden" role="alert">
+          <div>
+            <strong>هذه الميزة غير مفعّلة في باقتك الحالية</strong>
+            <p class="view-subtitle" style="margin-top:0.2rem;">يمكنك ترقية الباقة أو تفعيل الموديول مباشرة من إعدادات الباقة والموديولات.</p>
+          </div>
+          <button type="button" class="btn btn-accent btn-sm" data-nav-view="package_settings">
+            ترقية / تفعيل الموديول
+          </button>
+        </div>
+
+        <!-- ================================================================
+             View 1: Dashboard (#view-dashboard)
+             ================================================================ -->
+        <section id="view-dashboard" class="view-section">
+          <div class="view-header">
+            <div>
+              <h1 class="view-title">لوحة المؤشرات والملخص اليومي</h1>
+              <p class="view-subtitle">متابعة لحظية للطلاب، الحضور، والتحصيل النقدي في السنتر</p>
+            </div>
+            <div class="view-actions">
+              <button id="dash-quick-scan-btn" type="button" class="btn btn-primary">
+                فتح شاشة التحضير السريع
+              </button>
+            </div>
+          </div>
+
+          <div id="dash-kpi-grid" class="kpi-grid"></div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">أحدث الأنشطة والحركات داخل السنتر</h2>
+            </div>
+            <div id="dash-recent-activity" class="stack-list"></div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             View 2: Students & ID Cards (#view-students)
+             ================================================================ -->
+        <section id="view-students" class="view-section hidden">
+          <div class="view-header">
+            <div>
+              <h1 class="view-title">شؤون الطلاب والكارنيهات</h1>
+              <p class="view-subtitle">إدارة ملفات الطلاب، التحويل بين المجموعات، وطباعة كارنيه الباركود و QR</p>
+            </div>
+            <div class="view-actions">
+              <button id="stu-add-btn" type="button" class="btn btn-primary">
+                + إضافة طالب جديد
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="toolbar-row">
+              <div class="grow">
+                <label for="stu-search-input" class="sr-only">بحث عن طالب</label>
+                <input id="stu-search-input" type="search" placeholder="ابحث بالاسم أو الكود أو رقم الموبايل..." />
+              </div>
+              <div style="min-width:165px;">
+                <label for="stu-status-filter" class="sr-only">تصفية بالحالة</label>
+                <select id="stu-status-filter">
+                  <option value="all">كل الحالات</option>
+                  <option value="active">منتظم</option>
+                  <option value="suspended">موقوف مؤقتاً</option>
+                  <option value="dropped">منقطع</option>
+                </select>
+              </div>
+              <div style="min-width:185px;">
+                <label for="stu-group-filter" class="sr-only">تصفية بالمجموعة</label>
+                <select id="stu-group-filter">
+                  <option value="all">كل المجموعات</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>الكود</th>
+                  <th>اسم الطالب</th>
+                  <th>الصف والشعبة</th>
+                  <th>المجموعة</th>
+                  <th>موبايل الطالب / ولي الأمر</th>
+                  <th>الحالة والمالية</th>
+                  <th>إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="stu-table-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             View 3: Smart Attendance (#view-attendance)
+             ================================================================ -->
+        <section id="view-attendance" class="view-section hidden">
+          <div class="view-header">
+            <div>
+              <h1 class="view-title">الحضور الذكي بالباركود والكاميرا</h1>
+              <p class="view-subtitle">امسح كارنيه الطالب أو اكتب الكود للتسجيل الفوري مع تنبيه السداد وتعويض الغياب</p>
+            </div>
+            <div class="view-actions">
+              <button id="att-new-session-btn" type="button" class="btn btn-secondary">+ حصة جديدة</button>
+              <button id="att-sweep-btn" type="button" class="btn btn-accent">رصد الغائبين الآن</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="form-grid">
+              <div class="field">
+                <label for="att-session-select">الحصة الحالية</label>
+                <select id="att-session-select"></select>
+              </div>
+            </div>
+
+            <form id="att-new-session-form" class="form-grid hidden" style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border-subtle);">
+              <div class="field">
+                <label for="att-sess-group">المجموعة</label>
+                <select id="att-sess-group" required></select>
+              </div>
+              <div class="field">
+                <label for="att-sess-title">عنوان الحصة</label>
+                <input id="att-sess-title" type="text" placeholder="مثال: الحصة الرابعة" required />
+              </div>
+              <div class="field">
+                <label for="att-sess-topic">الدرس / الموضوع</label>
+                <input id="att-sess-topic" type="text" placeholder="قانون أوم للدائرة المغلقة" />
+              </div>
+              <div class="field">
+                <label for="att-sess-date">تاريخ الحصة</label>
+                <input id="att-sess-date" type="date" required />
+              </div>
+              <div>
+                <button type="submit" class="btn btn-primary">فتح الحصة</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Fast Scan Hero Banner -->
+          <div class="att-scan-hero">
+            <div class="att-scan-row">
+              <label for="att-scan-input" class="sr-only">كود الطالب أو الباركود</label>
+              <input id="att-scan-input" type="text" class="ltr-num" placeholder="امسح QR / باركود الطالب أو اكتب الكود واضغط Enter..." autocomplete="off" />
+              <button id="att-scan-submit-btn" type="button" class="btn btn-primary btn-lg">تسجيل الحضور</button>
+              <button id="att-camera-btn" type="button" class="btn btn-secondary btn-lg">فتح الكاميرا</button>
+            </div>
+
+            <div class="toolbar-row">
+              <label style="display:inline-flex;align-items:center;gap:0.45rem;font-weight:700;font-size:0.9rem;cursor:pointer;">
+                <input id="att-makeup-checkbox" type="checkbox" style="width:18px;height:18px;min-height:18px;" />
+                <span>حضور تعويض (ميك أب) لحصة غياب سابقة</span>
+              </label>
+              <div style="min-width:220px;">
+                <label for="att-makeup-absent-select" class="sr-only">الحصة الغائب بها</label>
+                <select id="att-makeup-absent-select">
+                  <option value="">اختر حصة الغياب المعوّضة...</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="att-camera-box hidden">
+              <video id="att-camera-video" playsinline muted></video>
+            </div>
+
+            <div id="att-alert-banner" role="status" aria-live="assertive">
+              جاهز لاستقبال مسح الكارنيهات...
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>الكود</th>
+                  <th>اسم الطالب</th>
+                  <th>الحالة</th>
+                  <th>النوع</th>
+                  <th>وقت التسجيل</th>
+                  <th>حالة السداد</th>
+                </tr>
+              </thead>
+              <tbody id="att-records-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             View 4: Billing & 80mm Receipts (#view-billing)
+             ================================================================ -->
+        <section id="view-billing" class="view-section hidden">
+          <div class="view-header">
+            <div>
+              <h1 class="view-title">الحسابات والتحصيل وإيصالات الريسيت</h1>
+              <p class="view-subtitle">تحصيل الاشتراكات، إصدار الفواتير، المصروفات اليومية، ومتابعة المتأخرات</p>
+            </div>
+          </div>
+
+          <div id="bill-kpi-row" class="kpi-grid"></div>
+
+          <div class="tabs-bar" role="tablist">
+            <button id="bill-tab-payments" type="button" class="tab-btn is-active" data-bill-tab="payments">تحصيل المدفوعات</button>
+            <button id="bill-tab-invoices" type="button" class="tab-btn" data-bill-tab="invoices">الفواتير والأقساط</button>
+            <button id="bill-tab-expenses" type="button" class="tab-btn" data-bill-tab="expenses">المصروفات</button>
+            <button id="bill-tab-aging" type="button" class="tab-btn" data-bill-tab="aging">متأخرات السداد</button>
+          </div>
+
+          <!-- Payments Panel -->
+          <div id="bill-panel-payments" class="stack-list">
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">تسجيل دفعة سداد جديدة</h2></div>
+              <form id="pay-form" class="form-grid">
+                <div class="field">
+                  <label for="pay-student-select">الطالب</label>
+                  <select id="pay-student-select" required></select>
+                </div>
+                <div class="field">
+                  <label for="pay-invoice-select">الفاتورة (اختياري)</label>
+                  <select id="pay-invoice-select"></select>
+                </div>
+                <div class="field">
+                  <label for="pay-amount">المبلغ (ج.م)</label>
+                  <input id="pay-amount" type="number" step="0.01" min="1" class="ltr-num" required />
+                </div>
+                <div class="field">
+                  <label for="pay-method">طريقة الدفع</label>
+                  <select id="pay-method">
+                    <option value="cash">نقدي (كاش)</option>
+                    <option value="vodafone_cash">فودافون كاش</option>
+                    <option value="instapay">إنستاباي</option>
+                    <option value="card">بطاقة بنكية</option>
+                  </select>
+                </div>
+                <div>
+                  <button id="pay-submit-btn" type="submit" class="btn btn-primary">تحصيل وإصدار ريسيت</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>رقم الإيصال</th>
+                    <th>الطالب</th>
+                    <th>المبلغ</th>
+                    <th>الطريقة</th>
+                    <th>التاريخ</th>
+                    <th>طباعة 80mm</th>
+                  </tr>
+                </thead>
+                <tbody id="bill-payments-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Invoices Panel -->
+          <div id="bill-panel-invoices" class="stack-list hidden">
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">إنشاء فاتورة / اشتراك شهري</h2></div>
+              <form id="inv-form" class="form-grid">
+                <div class="field">
+                  <label for="inv-student-select">الطالب</label>
+                  <select id="inv-student-select" required></select>
+                </div>
+                <div class="field">
+                  <label for="inv-plan-select">خطة السداد</label>
+                  <select id="inv-plan-select">
+                    <option value="monthly">اشتراك شهري</option>
+                    <option value="per_session">بالحصة</option>
+                    <option value="installment">قسط ترم / باقة</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="inv-title">البند / الوصف</label>
+                  <input id="inv-title" type="text" placeholder="اشتراك شهر نوفمبر" required />
+                </div>
+                <div class="field">
+                  <label for="inv-amount">القيمة (ج.م)</label>
+                  <input id="inv-amount" type="number" step="0.01" min="1" class="ltr-num" required />
+                </div>
+                <div class="field">
+                  <label for="inv-due-date">تاريخ الاستحقاق</label>
+                  <input id="inv-due-date" type="date" required />
+                </div>
+                <div>
+                  <button type="submit" class="btn btn-primary">إصدار الفاتورة</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>الطالب</th>
+                    <th>البند</th>
+                    <th>الإجمالي</th>
+                    <th>المدفوع</th>
+                    <th>المتبقي</th>
+                    <th>الاستحقاق</th>
+                    <th>الحالة</th>
+                  </tr>
+                </thead>
+                <tbody id="bill-invoices-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Expenses Panel -->
+          <div id="bill-panel-expenses" class="stack-list hidden">
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">تسجيل مصروفات السنتر</h2></div>
+              <form id="exp-form" class="form-grid">
+                <div class="field">
+                  <label for="exp-category">التصنيف</label>
+                  <select id="exp-category">
+                    <option value="rent">إيجار ومرافق</option>
+                    <option value="printing">طباعة وأوراق</option>
+                    <option value="hospitality">ضيافة ونظافة</option>
+                    <option value="maintenance">صيانة وأجهزة</option>
+                    <option value="other">مصروفات أخرى</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="exp-desc">البيان</label>
+                  <input id="exp-desc" type="text" placeholder="حبر طابعة + ورق تصوير" required />
+                </div>
+                <div class="field">
+                  <label for="exp-amount">المبلغ (ج.م)</label>
+                  <input id="exp-amount" type="number" step="0.01" min="1" class="ltr-num" required />
+                </div>
+                <div class="field">
+                  <label for="exp-date">التاريخ</label>
+                  <input id="exp-date" type="date" required />
+                </div>
+                <div>
+                  <button type="submit" class="btn btn-primary">حفظ المصروف</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>التصنيف</th>
+                    <th>البيان</th>
+                    <th>المبلغ</th>
+                    <th>التاريخ</th>
+                  </tr>
+                </thead>
+                <tbody id="bill-expenses-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Aging / Overdue Panel -->
+          <div id="bill-panel-aging" class="stack-list hidden">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>الطالب</th>
+                    <th>المجموعة</th>
+                    <th>المتأخرات (ج.م)</th>
+                    <th>أيام التأخير</th>
+                    <th>تواصل سريع</th>
+                  </tr>
+                </thead>
+                <tbody id="bill-aging-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             View 5: Exams, Question Bank & OMR (#view-exams)
+             ================================================================ -->
+        <section id="view-exams" class="view-section hidden">
+          <div class="view-header">
+            <div>
+              <h1 class="view-title">الامتحانات وبنك الأسئلة وتصحيح OMR</h1>
+              <p class="view-subtitle">توليد نماذج A/B/C، تصحيح البابل شيت آلياً، وتحليل أضعف الدروس</p>
+            </div>
+            <div class="view-actions">
+              <button id="exam-gen-forms-btn" type="button" class="btn btn-accent">توليد نماذج A / B / C</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="form-grid">
+              <div class="field">
+                <label for="exam-select">الامتحان المحدد</label>
+                <select id="exam-select"></select>
+              </div>
+            </div>
+          </div>
+
+          <div class="split-2">
+            <!-- Create Exam -->
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">إنشاء امتحان جديد</h2></div>
+              <form id="exam-create-form" class="form-grid-2">
+                <div class="field">
+                  <label for="exam-title">عنوان الامتحان</label>
+                  <input id="exam-title" type="text" placeholder="كويز الفصل الأول" required />
+                </div>
+                <div class="field">
+                  <label for="exam-type">النوع</label>
+                  <select id="exam-type">
+                    <option value="quiz">كويز أسبوعي</option>
+                    <option value="monthly">امتحان شهري</option>
+                    <option value="final">شامل / مراجعة</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="exam-grade">الصف الدراسي</label>
+                  <input id="exam-grade" type="text" placeholder="3 ثانوي" required />
+                </div>
+                <div class="field">
+                  <label for="exam-max-score">الدرجة النهائية</label>
+                  <input id="exam-max-score" type="number" min="1" class="ltr-num" value="20" required />
+                </div>
+                <div class="field">
+                  <label for="exam-date">التاريخ</label>
+                  <input id="exam-date" type="date" required />
+                </div>
+                <div class="field">
+                  <label for="exam-answer-key">مفتاح الإجابة (<span class="ltr-num">ABCD...</span>)</label>
+                  <input id="exam-answer-key" type="text" class="ltr-num" placeholder="ABCDABCDAB" required />
+                </div>
+                <div style="grid-column:1/-1;">
+                  <button type="submit" class="btn btn-primary">حفظ الامتحان</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Question Bank -->
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">إضافة سؤال لبنك الأسئلة</h2></div>
+              <form id="qbank-form" class="form-grid-2">
+                <div class="field">
+                  <label for="qb-grade">الصف</label>
+                  <input id="qb-grade" type="text" placeholder="3 ثانوي" required />
+                </div>
+                <div class="field">
+                  <label for="qb-chapter">الباب / الفصل</label>
+                  <input id="qb-chapter" type="text" placeholder="الكهربية" required />
+                </div>
+                <div class="field">
+                  <label for="qb-lesson">الدرس</label>
+                  <input id="qb-lesson" type="text" placeholder="توصيل المقاومات" required />
+                </div>
+                <div class="field">
+                  <label for="qb-difficulty">الصعوبة</label>
+                  <select id="qb-difficulty">
+                    <option value="easy">سهل</option>
+                    <option value="medium" selected>متوسط</option>
+                    <option value="hard">صعب / متفوقين</option>
+                  </select>
+                </div>
+                <div class="field" style="grid-column:1/-1;">
+                  <label for="qb-text">نص السؤال</label>
+                  <textarea id="qb-text" placeholder="اكتب نص السؤال هنا..." required></textarea>
+                </div>
+                <div class="field">
+                  <label for="qb-opt-a">اختيار A</label>
+                  <input id="qb-opt-a" type="text" required />
+                </div>
+                <div class="field">
+                  <label for="qb-opt-b">اختيار B</label>
+                  <input id="qb-opt-b" type="text" required />
+                </div>
+                <div class="field">
+                  <label for="qb-opt-c">اختيار C</label>
+                  <input id="qb-opt-c" type="text" required />
+                </div>
+                <div class="field">
+                  <label for="qb-opt-d">اختيار D</label>
+                  <input id="qb-opt-d" type="text" required />
+                </div>
+                <div class="field">
+                  <label for="qb-correct">الإجابة الصحيحة</label>
+                  <select id="qb-correct">
+                    <option value="A">A</option>
+                    <option value="B">B</option>
+                    <option value="C">C</option>
+                    <option value="D">D</option>
+                  </select>
+                </div>
+                <div style="display:flex;align-items:end;">
+                  <button type="submit" class="btn btn-secondary">إضافة للبنك</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">بنك الأسئلة المسجل</h2></div>
+            <div id="qbank-list" class="stack-list"></div>
+          </div>
+
+          <div class="card exam-forms-print-wrap">
+            <div class="card-header"><h2 class="card-title">معاينة نماذج الامتحان (A / B / C)</h2></div>
+            <div id="exam-forms-preview"></div>
+          </div>
+
+          <!-- OMR Bubble Grading -->
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">التصحيح السريع للبابل شيت (OMR)</h2></div>
+            <form id="omr-grade-form" class="stack-list">
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="omr-student-select">الطالب</label>
+                  <select id="omr-student-select" required></select>
+                </div>
+                <div class="field">
+                  <label for="omr-form-code">نموذج الورقة</label>
+                  <select id="omr-form-code">
+                    <option value="A">نموذج A</option>
+                    <option value="B">نموذج B</option>
+                    <option value="C">نموذج C</option>
+                  </select>
+                </div>
+              </div>
+              <div id="omr-bubbles-grid"></div>
+              <div>
+                <button id="omr-submit-btn" type="submit" class="btn btn-primary">تصحيح وحفظ الدرجة</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="split-2">
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">لوحة شرف ونتائج الامتحان</h2></div>
+              <div class="table-wrap">
+                <table class="data-table" style="min-width:440px;">
+                  <thead>
+                    <tr>
+                      <th>الترتيب</th>
+                      <th>الطالب</th>
+                      <th>النموذج</th>
+                      <th>الدرجة</th>
+                      <th>النسبة</th>
+                    </tr>
+                  </thead>
+                  <tbody id="exam-leaderboard-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">تحليل أضعف الدروس</h2></div>
+              <div id="exam-weak-lessons-list" class="stack-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             View 6: Rooms & Weekly Timetable (#view-rooms)
+             ================================================================ -->
+        <section id="view-rooms" class="view-section hidden">
+          <div class="view-header">
+            <div>
+              <h1 class="view-title">القاعات والمجموعات والجدول الأسبوعي</h1>
+              <p class="view-subtitle">تسكين المجموعات على القاعات والمدرسين مع منع تعارض المواعيد تلقائياً</p>
+            </div>
+          </div>
+
+          <div class="split-3">
+            <!-- Room Form -->
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">إضافة قاعة</h2></div>
+              <form id="room-form" class="stack-list">
+                <div class="field">
+                  <label for="room-name">اسم القاعة</label>
+                  <input id="room-name" type="text" placeholder="قاعة الشهداء 1" required />
+                </div>
+                <div class="field">
+                  <label for="room-capacity">السعة (طالب)</label>
+                  <input id="room-capacity" type="number" min="1" class="ltr-num" value="60" required />
+                </div>
+                <div class="field">
+                  <label for="room-floor">الدور</label>
+                  <input id="room-floor" type="text" placeholder="الدور الثاني" />
+                </div>
+                <div class="field">
+                  <label for="room-equipment">التجهيزات</label>
+                  <input id="room-equipment" type="text" placeholder="بروجكتور + مايك لاسلكي" />
+                </div>
+                <button type="submit" class="btn btn-primary">حفظ القاعة</button>
+              </form>
+            </div>
+
+            <!-- Group Form -->
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">إضافة مجموعة</h2></div>
+              <form id="group-form" class="stack-list">
+                <div class="field">
+                  <label for="grp-name">اسم المجموعة</label>
+                  <input id="grp-name" type="text" placeholder="3 ثانوي - السبت والثلاثاء" required />
+                </div>
+                <div class="field">
+                  <label for="grp-room-id">القاعة الأساسية</label>
+                  <select id="grp-room-id"></select>
+                </div>
+                <div class="field">
+                  <label for="grp-instructor-id">المدرس</label>
+                  <select id="grp-instructor-id"></select>
+                </div>
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="grp-grade">الصف</label>
+                    <input id="grp-grade" type="text" placeholder="3 ثانوي" required />
+                  </div>
+                  <div class="field">
+                    <label for="grp-max-cap">الحد الأقصى</label>
+                    <input id="grp-max-cap" type="number" min="1" class="ltr-num" value="55" required />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="grp-monthly-fee">الاشتراك الشهري (ج.م)</label>
+                  <input id="grp-monthly-fee" type="number" min="0" class="ltr-num" value="300" required />
+                </div>
+                <button type="submit" class="btn btn-primary">إنشاء المجموعة</button>
+              </form>
+            </div>
+
+            <!-- Slot Form -->
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">تسكين موعد بالجدول</h2></div>
+              <form id="slot-form" class="stack-list">
+                <div class="field">
+                  <label for="slot-group-id">المجموعة</label>
+                  <select id="slot-group-id" required></select>
+                </div>
+                <div class="field">
+                  <label for="slot-room-id">القاعة</label>
+                  <select id="slot-room-id" required></select>
+                </div>
+                <div class="field">
+                  <label for="slot-instructor-id">المدرس</label>
+                  <select id="slot-instructor-id" required></select>
+                </div>
+                <div class="field">
+                  <label for="slot-day">اليوم</label>
+                  <select id="slot-day">
+                    <option value="sat">السبت</option>
+                    <option value="sun">الأحد</option>
+                    <option value="mon">الإثنين</option>
+                    <option value="tue">الثلاثاء</option>
+                    <option value="wed">الأربعاء</option>
+                    <option value="thu">الخميس</option>
+                    <option value="fri">الجمعة</option>
+                  </select>
+                </div>
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="slot-start">من</label>
+                    <input id="slot-start" type="time" class="ltr-num" required />
+                  </div>
+                  <div class="field">
+                    <label for="slot-end">إلى</label>
+                    <input id="slot-end" type="time" class="ltr-num" required />
+                  </div>
+                </div>
+                <button id="slot-submit-btn" type="submit" class="btn btn-primary">إضافة للجدول</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">استغلال سعة القاعات والمجموعات</h2></div>
+            <div id="rooms-capacity-grid" class="capacity-grid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">الجدول الأسبوعي</h2></div>
+            <div id="timetable-grid"></div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             View 7: Inventory & Booklets (#view-inventory)
+             ================================================================ -->
+        <section id="view-inventory" class="view-section hidden">
+          <div class="view-header">
+            <div>
+              <h1 class="view-title">مخزون الملازم والكتب</h1>
+              <p class="view-subtitle">متابعة الكميات المطبوعة، تسليم الملازم للطلاب، وتنبيهات إعادة الطباعة</p>
+            </div>
+          </div>
+
+          <div id="inv-alerts-bar" class="alert-strip hidden" role="status"></div>
+
+          <div class="split-2">
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">إضافة ملزمة / كتاب للمخزن</h2></div>
+              <form id="booklet-form" class="form-grid-2">
+                <div class="field">
+                  <label for="bk-title">اسم الملزمة</label>
+                  <input id="bk-title" type="text" placeholder="مذكرة الفصل الأول - فيزياء" required />
+                </div>
+                <div class="field">
+                  <label for="bk-grade">الصف</label>
+                  <input id="bk-grade" type="text" placeholder="3 ثانوي" required />
+                </div>
+                <div class="field">
+                  <label for="bk-price">السعر (ج.م)</label>
+                  <input id="bk-price" type="number" min="0" step="0.5" class="ltr-num" required />
+                </div>
+                <div class="field">
+                  <label for="bk-printed-qty">الكمية المطبوعة</label>
+                  <input id="bk-printed-qty" type="number" min="0" class="ltr-num" required />
+                </div>
+                <div class="field">
+                  <label for="bk-min-alert">حد التنبيه</label>
+                  <input id="bk-min-alert" type="number" min="1" class="ltr-num" value="15" required />
+                </div>
+                <div class="field">
+                  <label for="bk-pdf-input">رابط / ملف PDF (اختياري)</label>
+                  <input id="bk-pdf-input" type="text" class="ltr-num" placeholder="/uploads/booklet.pdf" />
+                </div>
+                <div style="grid-column:1/-1;">
+                  <button type="submit" class="btn btn-primary">حفظ في المخزن</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">تسليم ملزمة لطالب</h2></div>
+              <form id="booklet-issue-form" class="stack-list">
+                <div class="field">
+                  <label for="issue-booklet-select">الملزمة</label>
+                  <select id="issue-booklet-select" required></select>
+                </div>
+                <div class="field">
+                  <label for="issue-student-input">كود الطالب أو اسمه</label>
+                  <input id="issue-student-input" type="text" placeholder="امسح الكود أو اكتب رقم الطالب" required />
+                </div>
+                <label style="display:inline-flex;align-items:center;gap:0.5rem;font-weight:700;cursor:pointer;">
+                  <input id="issue-pay-now" type="checkbox" checked style="width:18px;height:18px;min-height:18px;" />
+                  <span>تحصيل ثمن الملزمة فوراً في الخزنة</span>
+                </label>
+                <button id="issue-submit-btn" type="submit" class="btn btn-primary">تسليم الملزمة</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">جرد الملازم المتاح</h2></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>الملزمة</th>
+                    <th>الصف</th>
+                    <th>السعر</th>
+                    <th>المتبقي</th>
+                    <th>حد التنبيه</th>
+                    <th>الحالة</th>
+                  </tr>
+                </thead>
+                <tbody id="booklets-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">سجل تسليم الملازم</h2></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>الطالب</th>
+                    <th>الملزمة</th>
+                    <th>المبلغ</th>
+                    <th>حالة الدفع</th>
+                    <th>التاريخ</th>
+                  </tr>
+                </thead>
+                <tbody id="issuances-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             View 8: HR, Shifts & Instructor Payouts (#view-hr_shifts)
+             ================================================================ -->
+        <section id="view-hr_shifts" class="view-section hidden">
+          <div class="view-header">
+            <div>
+              <h1 class="view-title">الورديات، تصفير الخزنة، ومرتبات المدرسين</h1>
+              <p class="view-subtitle">تتبع عهدة السكرتارية، حضور المساعدين، وحساب نسب المدرسين بعد خصم الإيجار</p>
+            </div>
+          </div>
+
+          <div class="split-2">
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">حالة الوردية والخزنة</h2></div>
+              <div id="shift-status-card" class="stack-list"></div>
+              <div class="form-grid" style="margin-top:0.85rem;">
+                <div class="field">
+                  <label for="shift-open-cash">رصيد بداية الوردية (ج.م)</label>
+                  <input id="shift-open-cash" type="number" min="0" step="0.5" class="ltr-num" value="500" />
+                </div>
+                <div>
+                  <button id="shift-open-btn" type="button" class="btn btn-primary">فتح وردية جديدة</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">إغلاق وتقفيل الوردية</h2></div>
+              <form id="shift-close-form" class="stack-list">
+                <div class="split-2">
+                  <div class="stack-item">
+                    <span>المتوقع بالخزنة</span>
+                    <strong id="shift-expected-display" class="ltr-num">0.00 ج.م</strong>
+                  </div>
+                  <div class="stack-item">
+                    <span>العجز / الزيادة</span>
+                    <strong id="shift-variance-display" class="ltr-num">0.00 ج.م</strong>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="shift-counted-cash">الجرد الفعلي بالدرج (ج.م)</label>
+                  <input id="shift-counted-cash" type="number" min="0" step="0.5" class="ltr-num" required />
+                </div>
+                <div class="field">
+                  <label for="shift-closing-notes">ملاحظات التسليم</label>
+                  <input id="shift-closing-notes" type="text" placeholder="تسليم كامل العهدة للمدير..." />
+                </div>
+                <button id="shift-close-btn" type="submit" class="btn btn-danger">تقفيل الوردية</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="split-2">
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">حضور وحوافز المساعدين</h2></div>
+              <form id="hr-attendance-form" class="form-grid-2">
+                <div class="field">
+                  <label for="hr-att-user">الموظف</label>
+                  <select id="hr-att-user" required></select>
+                </div>
+                <div class="field">
+                  <label for="hr-att-date">التاريخ</label>
+                  <input id="hr-att-date" type="date" required />
+                </div>
+                <div class="field">
+                  <label for="hr-att-hours">ساعات العمل</label>
+                  <input id="hr-att-hours" type="number" min="0" step="0.5" class="ltr-num" value="8" required />
+                </div>
+                <div class="field">
+                  <label for="hr-att-bonus">مكافأة (ج.م)</label>
+                  <input id="hr-att-bonus" type="number" min="0" class="ltr-num" value="0" />
+                </div>
+                <div class="field">
+                  <label for="hr-att-deduction">خصم (ج.م)</label>
+                  <input id="hr-att-deduction" type="number" min="0" class="ltr-num" value="0" />
+                </div>
+                <div style="display:flex;align-items:end;">
+                  <button type="submit" class="btn btn-secondary">تسجيل اليومية</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">حساب مستحقات المدرس</h2></div>
+              <form id="hr-payroll-form" class="form-grid-2">
+                <div class="field">
+                  <label for="payr-instructor-id">المدرس</label>
+                  <select id="payr-instructor-id" required></select>
+                </div>
+                <div class="field">
+                  <label for="payr-period">الفترة / الشهر</label>
+                  <input id="payr-period" type="text" class="ltr-num" placeholder="2026-12" required />
+                </div>
+                <div class="field">
+                  <label for="payr-rent">إيجار القاعات المخصوم (ج.م)</label>
+                  <input id="payr-rent" type="number" min="0" class="ltr-num" value="0" />
+                </div>
+                <div style="display:flex;align-items:end;">
+                  <button id="payr-calc-btn" type="submit" class="btn btn-primary">احتساب المستحقات</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="split-2">
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">مؤشرات أداء المساعدين</h2></div>
+              <div class="table-wrap">
+                <table class="data-table" style="min-width:440px;">
+                  <thead>
+                    <tr>
+                      <th>الموظف</th>
+                      <th>الدور</th>
+                      <th>الساعات</th>
+                      <th>المكافآت</th>
+                      <th>الخصومات</th>
+                    </tr>
+                  </thead>
+                  <tbody id="hr-kpi-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">سجل تسويات المدرسين</h2></div>
+              <div class="table-wrap">
+                <table class="data-table" style="min-width:440px;">
+                  <thead>
+                    <tr>
+                      <th>المدرس</th>
+                      <th>الفترة</th>
+                      <th>الإجمالي</th>
+                      <th>الصافي</th>
+                    </tr>
+                  </thead>
+                  <tbody id="hr-payouts-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             View 9: CRM & WhatsApp Broadcast (#view-crm)
+             ================================================================ -->
+        <section id="view-crm" class="view-section hidden">
+          <div class="view-header">
+            <div>
+              <h1 class="view-title">التواصل مع أولياء الأمور والواتساب CRM</h1>
+              <p class="view-subtitle">تذاكر المتابعة، قوالب رسائل الغياب والدرجات، وإرسال تنبيهات سريعة للمجموعات</p>
+            </div>
+          </div>
+
+          <div class="split-2">
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">إرسال رسالة جماعية عبر واتساب</h2></div>
+              <form id="crm-broadcast-form" class="stack-list">
+                <div class="field">
+                  <label for="crm-bc-group">المجموعة المستهدفة</label>
+                  <select id="crm-bc-group" required></select>
+                </div>
+                <div class="field">
+                  <label for="crm-bc-template">قالب جاهز</label>
+                  <select id="crm-bc-template"></select>
+                </div>
+                <div class="field">
+                  <label for="crm-bc-body">نص الرسالة</label>
+                  <textarea id="crm-bc-body" placeholder="اكتب نص الرسالة..." required></textarea>
+                </div>
+                <button id="crm-bc-send-btn" type="submit" class="btn btn-primary">تجهيز روابط الواتساب</button>
+              </form>
+              <div id="crm-wa-links-preview" class="stack-list" style="margin-top:0.85rem;"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">قوالب الرسائل الجاهزة</h2></div>
+              <div id="crm-templates-list" class="stack-list"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">تذاكر متابعة الطلاب وأولياء الأمور</h2></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>الطالب</th>
+                    <th>السبب / الموضوع</th>
+                    <th>الأولوية</th>
+                    <th>الحالة</th>
+                    <th>إجراء</th>
+                  </tr>
+                </thead>
+                <tbody id="crm-tickets-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             View 10: Multi-Branch Management (#view-branches)
+             ================================================================ -->
+        <section id="view-branches" class="view-section hidden">
+          <div class="view-header">
+            <div>
+              <h1 class="view-title">إدارة الفروع ومقارنة الأداء</h1>
+              <p class="view-subtitle">إضافة فروع جديدة ومراقبة عدد الطلاب والتحصيل في كل فرع</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">إضافة فرع جديد</h2></div>
+            <form id="branch-create-form" class="form-grid">
+              <div class="field">
+                <label for="br-name">اسم الفرع</label>
+                <input id="br-name" type="text" placeholder="فرع المعادي" required />
+              </div>
+              <div class="field">
+                <label for="br-address">العنوان</label>
+                <input id="br-address" type="text" placeholder="شارع 9 أمام محطة المترو" required />
+              </div>
+              <div class="field">
+                <label for="br-phone">رقم التليفون</label>
+                <input id="br-phone" type="tel" class="ltr-num" placeholder="01009988776" required />
+              </div>
+              <div>
+                <button type="submit" class="btn btn-primary">إضافة الفرع</button>
+              </div>
+            </form>
+          </div>
+
+          <div id="branches-comparison-grid" class="kpi-grid"></div>
+        </section>
+
+        <!-- ================================================================
+             View 11: AI Insights & Churn Radar (#view-ai_insights)
+             ================================================================ -->
+        <section id="view-ai_insights" class="view-section hidden">
+          <div class="view-header">
+            <div>
+              <h1 class="view-title">مؤشرات التسرب الذكية والملخص الأسبوعي</h1>
+              <p class="view-subtitle">رصد مبكر للطلاب المعرضين للانقطاع وتحديد الدروس المحتاجة إعادة شرح</p>
+            </div>
+          </div>
+
+          <div id="ai-weekly-brief-card" class="card"></div>
+
+          <div class="split-2">
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">رادار مخاطر التسرب (Churn Risk)</h2></div>
+              <div class="table-wrap">
+                <table class="data-table" style="min-width:460px;">
+                  <thead>
+                    <tr>
+                      <th>الطالب</th>
+                      <th>نسبة الخطر</th>
+                      <th>السبب</th>
+                      <th>توصية سريعة</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ai-churn-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">دروس متأثرة بالغياب وتحتاج مراجعة</h2></div>
+              <div id="ai-missed-lessons-list" class="stack-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             View 12: Security, Users, Audit & Backups (#view-security_offline)
+             ================================================================ -->
+        <section id="view-security_offline" class="view-section hidden">
+          <div class="view-header">
+            <div>
+              <h1 class="view-title">الأمان، الصلاحيات، التصدير والنسخ الاحتياطي</h1>
+              <p class="view-subtitle">إدارة فريق العمل، سجل التدقيق، تصدير البيانات CSV، والنسخ الاحتياطية</p>
+            </div>
+            <div class="view-actions">
+              <button id="sec-backup-btn" type="button" class="btn btn-primary">إنشاء نسخة احتياطية الآن</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">إضافة عضو فريق / مدرس / سكرتارية</h2></div>
+            <form id="sec-user-form" class="form-grid">
+              <div class="field">
+                <label for="sec-u-name">الاسم</label>
+                <input id="sec-u-name" type="text" required />
+              </div>
+              <div class="field">
+                <label for="sec-u-username">اسم المستخدم</label>
+                <input id="sec-u-username" type="text" class="ltr-num" required />
+              </div>
+              <div class="field">
+                <label for="sec-u-role">الدور</label>
+                <select id="sec-u-role">
+                  <option value="secretary">سكرتارية</option>
+                  <option value="assistant">مساعد مدرس</option>
+                  <option value="instructor">مدرس</option>
+                  <option value="accountant">محاسب</option>
+                  <option value="admin">مدير</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sec-u-branch">الفرع</label>
+                <select id="sec-u-branch"></select>
+              </div>
+              <div class="field">
+                <label for="sec-u-pass">كلمة المرور</label>
+                <input id="sec-u-pass" type="password" class="ltr-num" required />
+              </div>
+              <div class="field">
+                <label for="sec-u-payout-mode">نظام المستحقات</label>
+                <select id="sec-u-payout-mode">
+                  <option value="fixed">راتب ثابت</option>
+                  <option value="percentage">نسبة من التحصيل %</option>
+                  <option value="per_student">بالطالب</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sec-u-payout-val">القيمة / النسبة</label>
+                <input id="sec-u-payout-val" type="number" min="0" class="ltr-num" value="0" />
+              </div>
+              <div>
+                <button type="submit" class="btn btn-primary">إضافة المستخدم</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="split-2">
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">تصدير بيانات CSV</h2></div>
+              <div class="toolbar-row">
+                <div class="grow">
+                  <label for="sec-export-entity" class="sr-only">الكيان المطلوب تصديره</label>
+                  <select id="sec-export-entity">
+                    <option value="students">الطلاب</option>
+                    <option value="payments">المدفوعات</option>
+                    <option value="attendance">الحضور</option>
+                    <option value="exams">نتائج الامتحانات</option>
+                  </select>
+                </div>
+                <button id="sec-export-csv-btn" type="button" class="btn btn-secondary">تحميل ملف CSV</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">النسخ الاحتياطية المتاحة</h2></div>
+              <div id="sec-backups-list" class="stack-list"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">المستخدمون والصلاحيات</h2></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>الاسم</th>
+                    <th>المستخدم</th>
+                    <th>الدور</th>
+                    <th>الفرع</th>
+                    <th>نظام الحساب</th>
+                  </tr>
+                </thead>
+                <tbody id="sec-users-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">سجل التدقيق والمراجعة (Audit Log)</h2></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>الوقت</th>
+                    <th>المستخدم</th>
+                    <th>العملية</th>
+                    <th>التفاصيل</th>
+                  </tr>
+                </thead>
+                <tbody id="sec-audit-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             View 13: Package & Module Settings (#view-package_settings)
+             ================================================================ -->
+        <section id="view-package_settings" class="view-section hidden">
+          <div class="view-header">
+            <div>
+              <h1 class="view-title">إعدادات الباقة والموديولات</h1>
+              <p class="view-subtitle">ترقية الباقة أو تخصيص الموديولات المفعّلة لسنترك في أي لحظة</p>
+            </div>
+            <div class="view-actions">
+              <button id="pkg-save-btn" type="button" class="btn btn-primary">حفظ وتطبيق الإعدادات</button>
+            </div>
+          </div>
+
+          <div id="pkg-plan-cards" class="split-3"></div>
+
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">تخصيص الموديولات الفردية</h2></div>
+            <div id="pkg-module-overrides-grid" class="split-3"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODALS
+       ====================================================================== -->
+
+  <!-- Modal 1: Add/Edit Student (#stu-modal) -->
+  <div id="stu-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stu-modal-title">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h3 id="stu-modal-title">بيانات الطالب</h3>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal aria-label="إغلاق">✕</button>
+      </div>
+      <form id="stu-form">
+        <div class="modal-body">
+          <input id="stu-id" type="hidden" />
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="stu-full-name">اسم الطالب ثلاثي / رباعي</label>
+              <input id="stu-full-name" type="text" required />
+            </div>
+            <div class="field">
+              <label for="stu-grade">الصف الدراسي</label>
+              <input id="stu-grade" type="text" placeholder="3 ثانوي" required />
+            </div>
+            <div class="field">
+              <label for="stu-track">الشعبة</label>
+              <select id="stu-track">
+                <option value="عام">عام</option>
+                <option value="علمي علوم">علمي علوم</option>
+                <option value="علمي رياضة">علمي رياضة</option>
+                <option value="أدبي">أدبي</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="stu-school">المدرسة</label>
+              <input id="stu-school" type="text" />
+            </div>
+            <div class="field">
+              <label for="stu-group-id">المجموعة</label>
+              <select id="stu-group-id" required></select>
+            </div>
+            <div class="field">
+              <label for="stu-status">الحالة</label>
+              <select id="stu-status">
+                <option value="active">منتظم</option>
+                <option value="suspended">موقوف</option>
+                <option value="dropped">منقطع</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="stu-phone">موبايل الطالب</label>
+              <input id="stu-phone" type="tel" class="ltr-num" required />
+            </div>
+            <div class="field">
+              <label for="stu-father-phone">موبايل الأب</label>
+              <input id="stu-father-phone" type="tel" class="ltr-num" required />
+            </div>
+            <div class="field">
+              <label for="stu-mother-phone">موبايل الأم (اختياري)</label>
+              <input id="stu-mother-phone" type="tel" class="ltr-num" />
+            </div>
+            <div class="field">
+              <label for="stu-address">العنوان</label>
+              <input id="stu-address" type="text" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="stu-notes">ملاحظات</label>
+            <textarea id="stu-notes"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>إلغاء</button>
+          <button id="stu-save-btn" type="submit" class="btn btn-primary">حفظ بيانات الطالب</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2: Transfer Student Group (#stu-transfer-modal) -->
+  <div id="stu-transfer-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="transfer-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="transfer-modal-title">نقل الطالب إلى مجموعة أخرى</h3>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal aria-label="إغلاق">✕</button>
+      </div>
+      <div class="modal-body">
+        <input id="transfer-student-id" type="hidden" />
+        <div class="field">
+          <label for="transfer-to-group">المجموعة الجديدة</label>
+          <select id="transfer-to-group" required></select>
+        </div>
+        <div class="field">
+          <label for="transfer-reason">سبب النقل</label>
+          <input id="transfer-reason" type="text" placeholder="تعارض مع جدول المدرسة..." />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal>إلغاء</button>
+        <button id="transfer-submit-btn" type="button" class="btn btn-primary">تأكيد النقل</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Student QR + Barcode CR80 ID Card (#id-card-modal) -->
+  <div id="id-card-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="id-card-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="id-card-modal-title">كارنيه الطالب (QR + باركود)</h3>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal aria-label="إغلاق">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="id-card-preview">
+          <div class="id-card-banner">
+            <span id="id-card-center-name">سنتر برو</span>
+            <span class="badge badge-neutral ltr-num">ID CARD</span>
+          </div>
+          <div class="id-card-content">
+            <div id="id-card-student-info"></div>
+            <div class="id-card-codes">
+              <div id="id-card-qr-svg"></div>
+              <div id="id-card-barcode-svg"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal>إغلاق</button>
+        <button id="id-card-print-btn" type="button" class="btn btn-primary">طباعة الكارنيه</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4: 80mm Thermal Receipt Print (#receipt-print-modal) -->
+  <div id="receipt-print-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="receipt-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="receipt-modal-title">إيصال سداد حراري 80mm</h3>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal aria-label="إغلاق">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="receipt-80mm-body"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal>إغلاق</button>
+        <button id="receipt-print-btn" type="button" class="btn btn-primary">طباعة الريسيت (80mm)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Scripts -->
+  <script src="/js/core.js?v=20261217b"></script>
+  <script src="/js/barcode-qr.js?v=20261217b"></script>
+  <script src="/js/modules/students.js?v=20261217b"></script>
+  <script src="/js/modules/attendance.js?v=20261217b"></script>
+  <script src="/js/modules/billing.js?v=20261217b"></script>
+  <script src="/js/modules/exams.js?v=20261217b"></script>
+  <script src="/js/modules/rooms.js?v=20261217b"></script>
+  <script src="/js/modules/inventory.js?v=20261217b"></script>
+  <script src="/js/modules/hr.js?v=20261217b"></script>
+  <script src="/js/modules/crm.js?v=20261217b"></script>
+  <script src="/js/modules/branches.js?v=20261217b"></script>
+  <script src="/js/modules/insights.js?v=20261217b"></script>
+  <script src="/js/modules/security.js?v=20261217b"></script>
+  <script src="/js/app.js?v=20261217b"></script>
+</body>
+</html>

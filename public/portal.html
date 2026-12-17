@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>سنتر برو | بوابة الطالب وولي الأمر</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('centerpro_theme');
+        if (t !== 'dark' && t !== 'light') {
+          t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.dataset.theme = t;
+        document.documentElement.style.colorScheme = t;
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/css/fonts.css?v=20261217b" />
+  <link rel="stylesheet" href="/css/tokens.css?v=20261217b" />
+  <link rel="stylesheet" href="/css/portal.css?v=20261217b" />
+</head>
+<body class="portal-page">
+  <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Branded Portal Header -->
+  <header id="portal-brand-header">
+    <div class="portal-header-inner">
+      <div class="portal-brand-wrap">
+        <div class="portal-brand-logo" aria-hidden="true">CP</div>
+        <div>
+          <h1 id="portal-center-title" class="portal-brand-name">بوابة الطالب وولي الأمر</h1>
+          <p id="portal-center-subtitle" class="portal-brand-sub">متابعة الحضور، الدرجات، الحصص المسجلة، وحجز المراجعات</p>
+        </div>
+      </div>
+
+      <div class="portal-header-actions">
+        <button type="button" class="btn btn-secondary btn-sm theme-toggle-btn" data-theme-toggle aria-pressed="false" aria-label="التبديل للوضع الليلي">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <span class="theme-toggle-text">الوضع الليلي</span>
+        </button>
+        <a href="/app.html" class="btn btn-secondary btn-sm">دخول الإدارة</a>
+        <button id="portal-logout-btn" type="button" class="btn btn-ghost btn-sm text-danger hidden">خروج</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="portal-container">
+    <!-- Login Card (#portal-login-card) -->
+    <section id="portal-login-card" aria-label="دخول الطالب وولي الأمر">
+      <div>
+        <h2 style="font-size:1.25rem;font-weight:900;margin-bottom:0.25rem;">تسجيل الدخول للبوابة</h2>
+        <p class="text-muted" style="font-size:0.88rem;margin:0;">
+          ادخل بكود الطالب أو رقم موبايل الطالب / ولي الأمر + رقم الـ <span class="ltr-num">PIN</span>
+        </p>
+      </div>
+
+      <form id="portal-login-form" novalidate>
+        <div class="field">
+          <label for="portal-identifier">كود الطالب أو رقم الموبايل</label>
+          <input id="portal-identifier" name="identifier" type="text" class="ltr-num" placeholder="مثال: STU-1001 أو 010..." required />
+        </div>
+
+        <div class="field">
+          <label for="portal-pin">الرمز السري (<span class="ltr-num">PIN</span>)</label>
+          <input id="portal-pin" name="pin" type="password" class="ltr-num" placeholder="••••" required />
+        </div>
+
+        <button id="portal-login-btn" type="submit" class="btn btn-primary btn-lg" style="width:100%;">
+          دخول إلى ملف الطالب
+        </button>
+      </form>
+
+      <!-- Sibling / Multiple Student Disambiguation List -->
+      <div id="portal-disambiguate-list" class="hidden" aria-live="polite"></div>
+    </section>
+
+    <!-- Student & Parent Dashboard (#portal-dashboard) -->
+    <section id="portal-dashboard" class="hidden">
+      <div class="portal-hero-banner">
+        <div>
+          <span class="badge badge-neutral" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.28);margin-bottom:0.45rem;">
+            ملف الطالب النشط
+          </span>
+          <div id="portal-student-badge">جاري التحميل...</div>
+        </div>
+        <div class="badge badge-neutral" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.28);">
+          تحديث لحظي من السنتر
+        </div>
+      </div>
+
+      <div class="portal-grid">
+        <!-- Attendance -->
+        <article class="portal-card">
+          <div class="portal-card-head">
+            <h2>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+              سجل الحضور والغياب
+            </h2>
+          </div>
+          <div id="portal-att-list" class="portal-list"></div>
+        </article>
+
+        <!-- Exams -->
+        <article class="portal-card">
+          <div class="portal-card-head">
+            <h2>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              نتائج الامتحانات والكويزات
+            </h2>
+          </div>
+          <div id="portal-exams-list" class="portal-list"></div>
+        </article>
+
+        <!-- Payments -->
+        <article class="portal-card">
+          <div class="portal-card-head">
+            <h2>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+              المدفوعات والاشتراكات
+            </h2>
+          </div>
+          <div id="portal-payments-list" class="portal-list"></div>
+        </article>
+
+        <!-- Booklets -->
+        <article class="portal-card">
+          <div class="portal-card-head">
+            <h2>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              الملازم والمذكرات المستلمة
+            </h2>
+          </div>
+          <div id="portal-booklets-list" class="portal-list"></div>
+        </article>
+
+        <!-- Recorded Videos -->
+        <article class="portal-card full-span">
+          <div class="portal-card-head">
+            <h2>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              الحصص المسجلة والواجبات
+            </h2>
+          </div>
+          <div id="portal-videos-list" class="portal-videos-grid"></div>
+        </article>
+
+        <!-- Revision & Exam Seat Booking -->
+        <article class="portal-card full-span">
+          <div class="portal-card-head">
+            <h2>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              حجز مقاعد المراجعات والامتحانات الشاملة
+            </h2>
+          </div>
+          <div id="portal-events-list" class="portal-events-grid"></div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- Watermarked Video Player & Homework Modal (#portal-video-player-modal) -->
+  <div id="portal-video-player-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="portal-video-title">
+    <div class="portal-modal-dialog">
+      <div class="portal-modal-head">
+        <h3 id="portal-video-title">مشاهدة الحصة المسجلة</h3>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal aria-label="إغلاق">✕</button>
+      </div>
+      <div class="portal-modal-body">
+        <div class="video-stage">
+          <div id="portal-video-stage-content" style="text-align:center;padding:1.5rem;">
+            مشغل الفيديو المحمي للسنتر
+          </div>
+          <div id="portal-watermark-overlay" aria-hidden="true"></div>
+        </div>
+
+        <div class="homework-card">
+          <h4 style="font-size:0.98rem;font-weight:800;margin-bottom:0.65rem;">تسليم واجب الحصة</h4>
+          <form id="portal-hw-form">
+            <div class="field">
+              <label for="portal-hw-answer">إجابة الواجب / رابط الحل</label>
+              <textarea id="portal-hw-answer" placeholder="اكتب إجابة أسئلة الواجب أو ملاحظاتك هنا..." required></textarea>
+            </div>
+            <div style="display:flex;justify-content:flex-end;">
+              <button id="portal-hw-submit" type="submit" class="btn btn-primary">إرسال الواجب للمدرس</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/core.js?v=20261217b"></script>
+  <script src="/js/portal.js?v=20261217b"></script>
+</body>
+</html>

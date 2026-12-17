@@ -1,0 +1,10 @@
+{
+  "name": "centerpro",
+  "version": "1.0.0",
+  "description": "سنتر برو (CenterPro) - نظام تشغيل متعدد المستأجرين للسناتر التعليمية في مصر",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/*.test.js"
+  }
+}
