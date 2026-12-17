@@ -78,7 +78,7 @@ export class CenterProStore extends DurableObject {
     this.initialized = false;
   }
 
-  ensureBootstrapped(isHttps) {
+  async ensureBootstrapped(isHttps) {
     configureRuntime({
       secret: this.env.CENTERPRO_SECRET,
       superAdminUsername: this.env.SUPERADMIN_USERNAME,
@@ -90,7 +90,7 @@ export class CenterProStore extends DurableObject {
 
     if (this.initialized && this.db) return;
 
-    this.ctx.blockConcurrencyWhile(async () => {
+    await this.ctx.blockConcurrencyWhile(async () => {
       if (this.initialized && this.db) return;
       const adapter = new DoSqliteAdapter(this.ctx.storage);
       adapter.exec(SCHEMA_SQL);
@@ -103,7 +103,7 @@ export class CenterProStore extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url);
-    this.ensureBootstrapped(url.protocol === 'https:');
+    await this.ensureBootstrapped(url.protocol === 'https:');
 
     return runNodeStyleHandler(request, async ({ req, res, pathname }) => {
       const handled = await handleApiRequest({
