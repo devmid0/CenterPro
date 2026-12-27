@@ -197,6 +197,50 @@
     window.CenterProApp.printTarget('print-card-batch');
   }
 
+  async function downloadPrintShopPdf() {
+    if (!currentQueue.length) {
+      CP.showToast('قائمة الطباعة فارغة — أضف طلاباً أولاً', 'warning');
+      return;
+    }
+    if (!CP.CardExporter?.exportCardsPdf) {
+      CP.showToast('أداة تصدير PDF غير جاهزة', 'error');
+      return;
+    }
+    const app = window.CenterProApp;
+    const layout = document.getElementById('cards-pdf-layout-select')?.value === 'pvc' ? 'pvc' : 'a4';
+    const btn = document.getElementById('cards-download-pdf-btn');
+    if (btn) btn.disabled = true;
+    try {
+      const result = await CP.CardExporter.exportCardsPdf({
+        cards: currentQueue,
+        centerName: app.tenant?.brandName || 'سنتر برو',
+        slug: app.slug || 'center',
+        primaryColor: app.tenant?.primaryColor || '#0f766e',
+        layout,
+      });
+      CP.showToast(
+        'تم تجهيز وتحميل ملف المطبعة (' + currentQueue.length + ' كارت) بصيغة ' + (layout === 'pvc' ? 'PVC' : 'A4') + ' — جاهز للإرسال على واتساب',
+        'success'
+      );
+      return result;
+    } catch (err) {
+      CP.showToast(err.message || 'تعذر إنشاء ملف PDF للمطبعة', 'error');
+      return null;
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function downloadPrintShopCsv() {
+    if (!currentQueue.length) {
+      CP.showToast('قائمة الطباعة فارغة — أضف طلاباً أولاً', 'warning');
+      return;
+    }
+    const app = window.CenterProApp;
+    window.open(app.apiBase + '/cards/queue/export-csv', '_blank', 'noopener');
+    CP.showToast('جاري تحميل شيت بيانات المطبعة (Excel CSV)', 'info');
+  }
+
   async function confirmBatchPrinted() {
     if (!currentQueue.length) {
       CP.showToast('لا توجد كروت في القائمة للتأكيد', 'warning');
@@ -271,6 +315,8 @@
 
     document.getElementById('cards-open-queue-btn')?.addEventListener('click', openQueueModal);
     document.getElementById('att-open-card-queue-btn')?.addEventListener('click', openQueueModal);
+    document.getElementById('cards-download-pdf-btn')?.addEventListener('click', downloadPrintShopPdf);
+    document.getElementById('cards-download-csv-btn')?.addEventListener('click', downloadPrintShopCsv);
     document.getElementById('cards-preview-a4-btn')?.addEventListener('click', previewAndPrintA4);
     document.getElementById('cards-confirm-printed-btn')?.addEventListener('click', confirmBatchPrinted);
 

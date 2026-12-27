@@ -47,18 +47,18 @@
 
   <main class="portal-container">
     <!-- Login Card (#portal-login-card) -->
-    <section id="portal-login-card" aria-label="دخول الطالب وولي الأمر">
+    <section id="portal-login-card" aria-label="دخول ولي الأمر والطالب">
       <div>
-        <h2 style="font-size:1.25rem;font-weight:900;margin-bottom:0.25rem;">تسجيل الدخول للبوابة</h2>
+        <h2 style="font-size:1.25rem;font-weight:900;margin-bottom:0.25rem;">بوابة متابعة ولي الأمر والطالب</h2>
         <p class="text-muted" style="font-size:0.88rem;margin:0;">
-          ادخل بكود الطالب أو رقم موبايل الطالب / ولي الأمر + رقم الـ <span class="ltr-num">PIN</span>
+          اكتب <strong>اسم الطالب</strong> أو كوده أو رقم الموبايل + رقم الـ <span class="ltr-num">PIN</span> للاطمئنان على السداد والحضور والدرجات
         </p>
       </div>
 
       <form id="portal-login-form" novalidate>
         <div class="field">
-          <label for="portal-identifier">كود الطالب أو رقم الموبايل</label>
-          <input id="portal-identifier" name="identifier" type="text" class="ltr-num" placeholder="مثال: STU-1001 أو 010..." required />
+          <label for="portal-identifier">اسم الطالب أو الكود أو رقم الموبايل</label>
+          <input id="portal-identifier" name="identifier" type="text" placeholder="مثال: يوسف أحمد أو STU-1001 أو 010..." required />
         </div>
 
         <div class="field">
@@ -67,7 +67,7 @@
         </div>
 
         <button id="portal-login-btn" type="submit" class="btn btn-primary btn-lg" style="width:100%;">
-          دخول إلى ملف الطالب
+          عرض ملف الطالب وحالة الاطمئنان
         </button>
       </form>
 
@@ -80,14 +80,17 @@
       <div class="portal-hero-banner">
         <div>
           <span class="badge badge-neutral" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.28);margin-bottom:0.45rem;">
-            ملف الطالب النشط
+            متابعة ولي الأمر والطالب — بيانات محدثة لحظياً
           </span>
           <div id="portal-student-badge">جاري التحميل...</div>
         </div>
         <div class="badge badge-neutral" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.28);">
-          تحديث لحظي من السنتر
+          دخول السنتر بالكارنيه المطبوع
         </div>
       </div>
+
+      <!-- Parent Reassurance Summary Strip (#portal-reassurance-strip) -->
+      <div id="portal-reassurance-strip" class="portal-reassurance-grid" aria-live="polite"></div>
 
       <div class="portal-grid">
         <!-- Attendance -->
@@ -190,7 +193,7 @@
     </div>
   </div>
 
-  <script src="/js/core.js?v=20261217b"></script>
-  <script src="/js/portal.js?v=20261217b"></script>
+  <script src="/js/core.js?v=20261227b"></script>
+  <script src="/js/portal.js?v=20261227b"></script>
 </body>
 </html>

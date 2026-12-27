@@ -6,6 +6,7 @@
   let cachedStudents = [];
   let currentPage = 1;
   let totalPages = 1;
+  let currentViewedCard = null;
   let totalStudents = 0;
 
   function statusBadge(status) {
@@ -188,6 +189,13 @@
       document.getElementById('id-card-barcode-svg').innerHTML = CP.renderCode128Svg
         ? CP.renderCode128Svg(barcodeVal)
         : CP.renderBarcodeSvg(barcodeVal);
+      currentViewedCard = {
+        ...s,
+        centerName: res.centerName,
+        permanentBarcode: barcodeVal,
+        barcodeValue: barcodeVal,
+        qrPayload: res.qrPayload,
+      };
       app.openModal('id-card-modal');
     } catch (err) {
       CP.showToast(err.message || 'تعذر تحميل بيانات الكارنيه', 'error');
@@ -202,6 +210,24 @@
 
     const addBtn = document.getElementById('stu-add-btn');
     if (addBtn) addBtn.addEventListener('click', openAddModal);
+
+    document.getElementById('id-card-download-pdf-btn')?.addEventListener('click', async () => {
+      if (!currentViewedCard || !CP.CardExporter?.exportCardsPdf) return;
+      const app = window.CenterProApp;
+      try {
+        await CP.CardExporter.exportCardsPdf({
+          cards: [currentViewedCard],
+          centerName: currentViewedCard.centerName || app.tenant?.brandName || 'سنتر برو',
+          slug: app.slug || 'center',
+          primaryColor: app.tenant?.primaryColor || '#0f766e',
+          layout: 'pvc',
+          singleCard: true,
+        });
+        CP.showToast('تم تحميل كارت الطالب PDF جاهز للمطبعة', 'success');
+      } catch (err) {
+        CP.showToast(err.message || 'تعذر تحميل الكارت PDF', 'error');
+      }
+    });
 
     let searchTimer = null;
     const searchEl = document.getElementById('stu-search-input');

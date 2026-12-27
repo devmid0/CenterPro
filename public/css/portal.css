@@ -162,6 +162,63 @@
   font-weight: 800;
 }
 
+.portal-reassurance-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.portal-reassure-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 0.95rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  box-shadow: var(--shadow-xs);
+}
+
+.portal-reassure-card.is-ok {
+  border-color: var(--success-border);
+  background: color-mix(in srgb, var(--success-bg) 55%, var(--bg-surface));
+}
+
+.portal-reassure-card.is-warn {
+  border-color: var(--danger-border);
+  background: color-mix(in srgb, var(--danger-bg) 60%, var(--bg-surface));
+}
+
+.portal-reassure-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.portal-reassure-value {
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.portal-reassure-sub {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 900px) {
+  .portal-reassurance-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .portal-reassurance-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .portal-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

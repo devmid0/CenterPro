@@ -59,7 +59,7 @@
       }
 
       if (res.demoStudentHint && identifierInput && !identifierInput.value) {
-        identifierInput.placeholder = 'جرب: ' + res.demoStudentHint.code + ' أو موبايل ' + res.demoStudentHint.fatherPhone;
+        identifierInput.placeholder = 'جرب: اسم الطالب أو ' + res.demoStudentHint.code + ' أو ' + res.demoStudentHint.fatherPhone;
       }
 
       if (res.authenticated) {
@@ -104,6 +104,7 @@
         '<span class="ltr-num">' + CP.escapeHtml(data.student.student_code) + '</span> • ' +
         CP.escapeHtml(data.student.grade) + ' (' + CP.escapeHtml(data.student.group_name || 'بدون مجموعة') + ')';
 
+      renderReassuranceStrip(data.student, data.reassuranceSummary);
       renderAttendance(data.attendance || []);
       renderExams(data.exams || []);
       renderPayments(data.payments || [], data.invoices || []);
@@ -117,6 +118,66 @@
       }
       CP.showToast(err.message || 'تعذر تحميل بيانات الطالب', 'error');
     }
+  }
+
+  function renderReassuranceStrip(stu, summary) {
+    const strip = document.getElementById('portal-reassurance-strip');
+    if (!strip) return;
+    const s = summary || {};
+    const isExempt = s.paymentState === 'exempt';
+    const isPaid = s.paymentState === 'paid';
+    const payCardClass = (isPaid || isExempt) ? 'is-ok' : 'is-warn';
+    const payHeadline = isExempt
+      ? 'منحة / إعفاء ✓'
+      : isPaid
+        ? 'خالص — مدفوع بالكامل ✓'
+        : 'عليه متبقي ' + CP.formatEGP(s.unpaidBalance || 0);
+    const paySub = isExempt
+      ? 'لا توجد التزامات مالية مطلوبة'
+      : isPaid
+        ? 'إجمالي المدفوع: ' + CP.formatEGP(s.totalPaidEgp || 0)
+        : Number(s.unpaidInvoicesCount || 0) + ' فاتورة مستحقة • مدفوع: ' + CP.formatEGP(s.totalPaidEgp || 0);
+
+    const lastAtt = s.lastAttendance;
+    const attStatusAr = {
+      present: 'حاضر',
+      late: 'متأخر',
+      makeup: 'حصة تعويض',
+      compensated: 'تم التعويض',
+      absent: 'غائب',
+    }[lastAtt?.status] || '—';
+    const attSub = lastAtt
+      ? 'آخر حصة: ' + attStatusAr + ' (' + String(lastAtt.sessionDate || '').slice(0, 10) + ')'
+      : 'لا توجد حصص مسجلة بعد';
+
+    const examHeadline = s.examsAveragePct !== null && s.examsAveragePct !== undefined
+      ? Number(s.examsAveragePct) + '% متوسط'
+      : 'لا توجد امتحانات بعد';
+
+    const statusLabelMap = { active: 'منتظم ✓', exempt: 'منحة / إعفاء ✓', suspended: 'موقوف مؤقتاً', dropped: 'منقطع' };
+    const statusLabel = statusLabelMap[stu?.status] || 'منتظم';
+
+    strip.innerHTML =
+      '<article class="portal-reassure-card ' + payCardClass + '">' +
+        '<span class="portal-reassure-label">حالة السداد (دفع ولا مدفعش)</span>' +
+        '<strong class="portal-reassure-value">' + CP.escapeHtml(payHeadline) + '</strong>' +
+        '<span class="portal-reassure-sub">' + CP.escapeHtml(paySub) + '</span>' +
+      '</article>' +
+      '<article class="portal-reassure-card ' + (Number(s.absentCount || 0) === 0 ? 'is-ok' : '') + '">' +
+        '<span class="portal-reassure-label">الحضور والغياب</span>' +
+        '<strong class="portal-reassure-value ltr-num">' + Number(s.presentCount || 0) + ' حضور • ' + Number(s.absentCount || 0) + ' غياب (' + Number(s.attendanceRate ?? 100) + '%)</strong>' +
+        '<span class="portal-reassure-sub">' + CP.escapeHtml(attSub) + '</span>' +
+      '</article>' +
+      '<article class="portal-reassure-card">' +
+        '<span class="portal-reassure-label">الأداء والامتحانات</span>' +
+        '<strong class="portal-reassure-value ltr-num">' + CP.escapeHtml(examHeadline) + '</strong>' +
+        '<span class="portal-reassure-sub">عدد الامتحانات المرصودة: ' + Number(s.examsCount || 0) + '</span>' +
+      '</article>' +
+      '<article class="portal-reassure-card">' +
+        '<span class="portal-reassure-label">ملف الانتظام</span>' +
+        '<strong class="portal-reassure-value">' + CP.escapeHtml(statusLabel) + '</strong>' +
+        '<span class="portal-reassure-sub">' + CP.escapeHtml((stu?.branch_name || '') + ' — ' + (stu?.group_name || '')) + '</span>' +
+      '</article>';
   }
 
   function renderAttendance(rows) {
@@ -261,7 +322,7 @@
     const identifier = identifierInput.value.trim();
     const pin = pinInput.value.trim();
     if (!identifier || !pin) {
-      CP.showToast('اكتب كود الطالب أو الموبايل ورقم PIN', 'error');
+      CP.showToast('اكتب اسم الطالب أو الكود أو الموبايل ورقم PIN', 'error');
       return;
     }
     try {

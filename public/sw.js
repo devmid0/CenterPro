@@ -1,4 +1,4 @@
-const CACHE_NAME = 'centerpro-shell-v9';
+const CACHE_NAME = 'centerpro-shell-v10';
 const APP_SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -18,6 +18,7 @@ const APP_SHELL_ASSETS = [
   '/js/portal.js',
   '/js/admin.js',
   '/js/barcode-qr.js',
+  '/js/card-export.js',
   '/js/app.js',
   '/js/modules/cards.js',
   '/js/modules/students.js',

@@ -38,6 +38,8 @@ function createMockRes() {
 
 test('Stage 2: Legacy students migration rebuilds CHECK + backfills barcodes & counters, and single-tenant sharding works with HMAC', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'centerpro-stage2-mig-'));
+  let primaryDb = null;
+  const shardDbs = new Map();
   try {
     // 1. Legacy students table missing 'exempt' CHECK and Stage 2 columns
     const legacyPath = path.join(tmpDir, 'legacy-students.db');
@@ -125,10 +127,9 @@ test('Stage 2: Legacy students migration rebuilds CHECK + backfills barcodes & c
     upgraded.close();
 
     // 2. Single-tenant seeding + sharded DO internal RPC + HMAC simulation
-    const primaryDb = openDatabase(path.join(tmpDir, 'primary.db'));
+    primaryDb = openDatabase(path.join(tmpDir, 'primary.db'));
     seedPlatformDefaults(primaryDb);
 
-    const shardDbs = new Map();
     const getShardDb = (slug) => {
       if (!shardDbs.has(slug)) {
         const sdb = openDatabase(path.join(tmpDir, `tenant-${slug}.db`));
@@ -232,26 +233,31 @@ test('Stage 2: Legacy students migration rebuilds CHECK + backfills barcodes & c
     assert.equal(bootResObj.result().data.authenticated, true);
     assert.equal(bootResObj.result().data.user.username, 'alaa');
 
-    // 3. Verify Service Worker v9 & app.html script includes & dist/worker.js purity
+    // 3. Verify Service Worker & app.html script includes & dist/worker.js purity
     const sw = fs.readFileSync(path.resolve('public/sw.js'), 'utf8');
-    assert.ok(sw.includes("centerpro-shell-v9"));
+    assert.ok(sw.includes('centerpro-shell-v10'));
     assert.ok(sw.includes('/js/indexeddb.js'));
     assert.ok(sw.includes('/js/vendor/barcode-decoder.min.js'));
     assert.ok(sw.includes('/js/barcode-decoder.js'));
+    assert.ok(sw.includes('/js/card-export.js'));
     assert.ok(sw.includes('/js/modules/cards.js'));
 
     const appHtml = fs.readFileSync(path.resolve('public/app.html'), 'utf8');
     assert.ok(appHtml.includes('/js/indexeddb.js'));
     assert.ok(appHtml.includes('/js/barcode-decoder.js'));
+    assert.ok(appHtml.includes('/js/card-export.js'));
     assert.ok(appHtml.includes('/js/modules/cards.js'));
 
     const workerBundle = fs.readFileSync(path.resolve('dist/worker.js'), 'utf8');
     assert.ok(!workerBundle.includes('node:sqlite'), 'dist/worker.js must not import node:sqlite');
-
-    primaryDb.close();
-    for (const sdb of shardDbs.values()) sdb.close();
   } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    try { primaryDb.close(); } catch {}
+    for (const sdb of shardDbs.values()) {
+      try { sdb.close(); } catch {}
+    }
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    } catch {}
   }
 });
 

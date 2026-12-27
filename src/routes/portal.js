@@ -97,12 +97,16 @@ export async function handlePortalRoutes({ req, res, db, tenant, subpath, upload
     const selectedStudentId = body.studentId ? Number(body.studentId) : null;
 
     if (!identifier || !pin) {
-      throw new HttpError(400, 'VALIDATION_ERROR', 'يرجى إدخال كود الطالب أو الموبايل والرمز السري PIN');
+      throw new HttpError(400, 'VALIDATION_ERROR', 'يرجى إدخال اسم الطالب أو الكود أو الموبايل والرمز السري PIN');
     }
 
     const ip = extractClientIp(req);
     const rateKey = `portal:${tenant.slug}:${ip}:${identifier.toLowerCase()}`;
     checkAndConsumeAuthLimit(db, rateKey, { maxAttempts: 6, windowSeconds: 300, blockSeconds: 300 });
+
+    const safeNameQuery = identifier.replace(/[%_]/g, '').trim();
+    const allowNameMatch = safeNameQuery.length >= 2 ? 1 : 0;
+    const nameLike = allowNameMatch ? `%${safeNameQuery}%` : '';
 
     const matches = db.prepare(`
       SELECT ${SAFE_PORTAL_STUDENT_COLS}, s.token_version AS _tv
@@ -111,9 +115,15 @@ export async function handlePortalRoutes({ req, res, db, tenant, subpath, upload
       LEFT JOIN branches b ON b.id = s.branch_id
       WHERE s.tenant_id = ?
         AND s.portal_pin = ?
-        AND (UPPER(s.student_code) = UPPER(?) OR s.phone = ? OR s.father_phone = ? OR s.mother_phone = ?)
+        AND (
+          UPPER(s.student_code) = UPPER(?)
+          OR s.phone = ?
+          OR s.father_phone = ?
+          OR s.mother_phone = ?
+          OR (? = 1 AND s.full_name LIKE ?)
+        )
       ORDER BY s.id ASC
-    `).all(tenant.id, pin, identifier, identifier, identifier, identifier);
+    `).all(tenant.id, pin, identifier, identifier, identifier, identifier, allowNameMatch, nameLike);
 
     if (matches.length === 0) {
       throw new HttpError(401, 'PORTAL_INVALID_CREDENTIALS', 'بيانات الدخول غير صحيحة — تأكد من الكود/الموبايل ورقم PIN');
@@ -230,8 +240,45 @@ export async function handlePortalRoutes({ req, res, db, tenant, subpath, upload
       ORDER BY re.event_date ASC, re.id ASC
     `).all(student.id, tenant.id);
 
+    const isExempt = studentFull?.status === 'exempt';
+    const unpaidInvoices = isExempt ? [] : invoices.filter((i) => i.status !== 'paid');
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const unpaidBalance = unpaidInvoices.reduce((sum, i) => sum + Math.max(0, Number(i.amount) - Number(i.paid_amount)), 0);
+    const overdueBalance = unpaidInvoices
+      .filter((i) => String(i.due_date || '') <= todayIso)
+      .reduce((sum, i) => sum + Math.max(0, Number(i.amount) - Number(i.paid_amount)), 0);
+    const totalPaidEgp = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+
+    const presentCount = attendance.filter((a) => ['present', 'late', 'makeup', 'compensated'].includes(a.status)).length;
+    const absentCount = attendance.filter((a) => a.status === 'absent').length;
+    const totalTrackedAtt = presentCount + absentCount;
+    const attendanceRate = totalTrackedAtt > 0 ? Math.round((presentCount / totalTrackedAtt) * 100) : 100;
+    const lastAtt = attendance[0] || null;
+
+    const examsCount = exams.length;
+    const examsAveragePct = examsCount > 0
+      ? Math.round(exams.reduce((sum, e) => sum + Number(e.percentage || 0), 0) / examsCount)
+      : null;
+
+    const reassuranceSummary = {
+      paymentState: isExempt ? 'exempt' : (unpaidBalance > 0 ? 'unpaid' : 'paid'),
+      unpaidBalance,
+      overdueBalance,
+      unpaidInvoicesCount: unpaidInvoices.length,
+      totalPaidEgp,
+      presentCount,
+      absentCount,
+      attendanceRate,
+      lastAttendance: lastAtt
+        ? { sessionTitle: lastAtt.session_title, sessionDate: lastAtt.session_date, status: lastAtt.status }
+        : null,
+      examsCount,
+      examsAveragePct,
+    };
+
     return sendJson(res, 200, {
       student: studentFull,
+      reassuranceSummary,
       attendance,
       exams,
       payments,

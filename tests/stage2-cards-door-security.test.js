@@ -130,6 +130,13 @@ test('Stage 2: Permanent barcodes, exempt status, cards queue & A4 batch print, 
     assert.equal(addQueue2.status, 200);
     assert.equal(addQueue2.data.alreadyQueued, true);
 
+    // Queue is now >=1; verify print-shop CSV export includes queued card + permanent barcode
+    const csvExportRes = await assistant.request('/api/t/altafawok/cards/queue/export-csv');
+    assert.equal(csvExportRes.status, 200);
+    assert.match(String(csvExportRes.headers.get('content-type') || ''), /text\/csv/i);
+    assert.ok(String(csvExportRes.data).includes(exemptStu.permanent_barcode));
+    assert.ok(String(csvExportRes.data).includes(`altafawok:${exemptStu.permanent_barcode}`));
+
     const printBatchRes = await assistant.request('/api/t/altafawok/cards/batches/print', {
       method: 'POST',
       body: {},
@@ -152,6 +159,31 @@ test('Stage 2: Permanent barcodes, exempt status, cards queue & A4 batch print, 
     await portalClient.loginPortal('altafawok', 'STU-1001', '1234');
     const portalCardsAttempt = await portalClient.request('/api/t/altafawok/cards/queue');
     assert.equal(portalCardsAttempt.status, 401);
+
+    // Parent reassurance check: login by student NAME + PIN works & disambiguates siblings safely
+    const nameDisambRes = await portalClient.request('/api/t/altafawok/portal/login', {
+      method: 'POST',
+      body: { identifier: 'أحمد محمود', pin: '1234' },
+    });
+    assert.equal(nameDisambRes.status, 200);
+    assert.equal(nameDisambRes.data.disambiguate, true);
+    assert.ok(nameDisambRes.data.candidates.length >= 2);
+
+    const namePickRes = await portalClient.request('/api/t/altafawok/portal/login', {
+      method: 'POST',
+      body: { identifier: 'مريم أحمد محمود', pin: '1234' },
+    });
+    assert.equal(namePickRes.status, 200);
+    assert.equal(namePickRes.data.authenticated, true);
+    assert.equal(namePickRes.data.student.student_code, 'STU-1002');
+    assert.equal(namePickRes.data.student.permanent_barcode, undefined);
+
+    const portalDashRes = await portalClient.request('/api/t/altafawok/portal/dashboard');
+    assert.equal(portalDashRes.status, 200);
+    assert.equal(portalDashRes.data.reassuranceSummary.paymentState, 'unpaid');
+    assert.ok(portalDashRes.data.reassuranceSummary.unpaidBalance > 0);
+    assert.equal(portalDashRes.data.student.permanent_barcode, undefined);
+    assert.equal(portalDashRes.data.student.card_status, undefined);
 
     // 4. Door roster, payment-summary counters & quick-collect by assistant
     const rosterRes = await assistant.request('/api/t/altafawok/attendance/roster');

@@ -18,7 +18,7 @@
     '114131', '311141', '411131', '211412', '211214', '211232', '2331112',
   ];
 
-  function renderCode128Svg(rawValue) {
+  function buildCode128Runs(rawValue) {
     const clean = String(rawValue || 'CP-000001').replace(/[^\x20-\x7E]/g, '') || 'CP-000001';
     const codes = [104]; // Start Code B
     let checksum = 104;
@@ -33,23 +33,31 @@
     codes.push(checksum % 103);
     codes.push(106); // Stop
 
-    const unit = 2;
-    const barHeight = 42;
-    let x = 20; // 10x quiet zone
-    const rects = [];
-
+    const runs = [];
+    let x = 0;
     for (const symIdx of codes) {
       const pattern = CODE128_PATTERNS[symIdx];
       for (let j = 0; j < pattern.length; j++) {
-        const w = Number(pattern[j]) * unit;
+        const units = Number(pattern[j]);
         if (j % 2 === 0) {
-          rects.push('<rect x="' + x + '" y="4" width="' + w + '" height="' + barHeight + '" fill="#0f172a"/>');
+          runs.push({ x, w: units });
         }
-        x += w;
+        x += units;
       }
     }
+    return { clean, runs, totalUnits: x };
+  }
 
-    const totalW = x + 20;
+  function renderCode128Svg(rawValue) {
+    const { clean, runs, totalUnits } = buildCode128Runs(rawValue);
+    const unit = 2;
+    const barHeight = 42;
+    const padX = 20; // 10x quiet zone
+    const rects = runs.map(
+      (r) => '<rect x="' + (padX + r.x * unit) + '" y="4" width="' + (r.w * unit) + '" height="' + barHeight + '" fill="#0f172a"/>'
+    );
+
+    const totalW = padX * 2 + totalUnits * unit;
     const esc = CP.escapeHtml ? CP.escapeHtml(clean) : clean;
     return (
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + totalW + ' 64" width="100%" height="56" shape-rendering="crispEdges" role="img" aria-label="Code 128 Barcode ' +
@@ -342,6 +350,8 @@
     );
   }
 
+  CP.buildCode128Runs = buildCode128Runs;
+  CP.buildQrMatrix = buildQrMatrix;
   CP.renderCode128Svg = renderCode128Svg;
   CP.renderBarcodeSvg = renderBarcodeSvg;
   CP.renderQrSvg = renderQrSvg;

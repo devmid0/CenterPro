@@ -1,5 +1,6 @@
+import { appendAuditLog } from '../security/audit.js';
 import { HttpError, requireAuth, requireModule, requirePermission } from '../security/rbac.js';
-import { parsePositiveInt } from '../security/sanitize.js';
+import { parsePositiveInt, toCsvWithBom } from '../security/sanitize.js';
 import {
   addStudentToCardQueue,
   getCardsQueueData,
@@ -18,6 +19,46 @@ export async function handleCardsRoutes({ req, res, db, tenant, subpath }) {
     requirePermission(user, 'cards:read');
     const data = getCardsQueueData(db, tenant.id);
     return sendJson(res, 200, data);
+  }
+
+  if (req.method === 'GET' && subpath === '/cards/queue/export-csv') {
+    requirePermission(user, 'cards:read');
+    const data = getCardsQueueData(db, tenant.id);
+    const rows = data.queue || [];
+    const csv = toCsvWithBom(
+      ['م', 'اسم الطالب', 'كود الطالب', 'الباركود الدائم', 'نص QR الكامل', 'الصف', 'المجموعة', 'الفرع', 'مرات الطباعة', 'تاريخ الإضافة'],
+      rows.map((s, idx) => [
+        idx + 1,
+        s.full_name,
+        s.student_code,
+        s.permanent_barcode,
+        `${tenant.slug}:${s.permanent_barcode}`,
+        s.grade,
+        s.group_name || '',
+        s.branch_name || '',
+        Number(s.card_print_count || 0),
+        s.card_queued_at || '',
+      ])
+    );
+
+    appendAuditLog(db, {
+      tenantId: tenant.id,
+      userId: user.id,
+      username: user.username,
+      action: 'CARDS_QUEUE_EXPORTED',
+      entity: 'students',
+      entityId: String(rows.length),
+      details: { count: rows.length, format: 'csv' },
+    });
+
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="centerpro-${tenant.slug}-cards-printshop-${stamp}.csv"`,
+      'Cache-Control': 'no-store',
+    });
+    res.end(csv);
+    return true;
   }
 
   if (req.method === 'POST' && subpath === '/cards/queue/add') {

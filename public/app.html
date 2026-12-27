@@ -1749,6 +1749,10 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-close-modal>إغلاق</button>
+        <button id="id-card-download-pdf-btn" type="button" class="btn btn-soft">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>تحميل PDF للمطبعة (PVC)</span>
+        </button>
         <button id="id-card-print-btn" type="button" class="btn btn-primary">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
           <span>طباعة الكارنيه</span>
@@ -1851,14 +1855,30 @@
         </div>
 
         <div class="cards-queue-actions-bar">
-          <button id="cards-preview-a4-btn" type="button" class="btn btn-primary">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-            <span>معاينة وطباعة الدفعة A4</span>
-          </button>
-          <button id="cards-confirm-printed-btn" type="button" class="btn btn-accent">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-            <span>تأكيد تمام الطباعة وتصفير القائمة</span>
-          </button>
+          <div class="cards-export-group">
+            <select id="cards-pdf-layout-select" aria-label="صيغة ملف المطبعة">
+              <option value="a4">ملف A4 مجمع للمطبعة (8 كروت/صفحة بعلامات قص)</option>
+              <option value="pvc">ملف ماكينة كروت PVC (كارت/صفحة 85.6×54mm)</option>
+            </select>
+            <button id="cards-download-pdf-btn" type="button" class="btn btn-primary">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>تحميل ملف PDF للمطبعة</span>
+            </button>
+            <button id="cards-download-csv-btn" type="button" class="btn btn-soft">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              <span>شيت بيانات المطبعة (CSV)</span>
+            </button>
+          </div>
+          <div class="cards-export-group">
+            <button id="cards-preview-a4-btn" type="button" class="btn btn-secondary">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              <span>معاينة / طباعة</span>
+            </button>
+            <button id="cards-confirm-printed-btn" type="button" class="btn btn-accent">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              <span>تأكيد التسليم للمطبعة وتصفير القائمة</span>
+            </button>
+          </div>
         </div>
 
         <div id="cards-a4-preview-wrap" class="cards-a4-preview-wrap hidden" aria-label="معاينة ورقة طباعة A4"></div>
@@ -1895,9 +1915,10 @@
   <script src="/js/indexeddb.js?v=20261227a"></script>
   <script src="/js/vendor/barcode-decoder.min.js?v=20261227a"></script>
   <script src="/js/barcode-decoder.js?v=20261227a"></script>
-  <script src="/js/barcode-qr.js?v=20261227a"></script>
-  <script src="/js/modules/cards.js?v=20261227a"></script>
-  <script src="/js/modules/students.js?v=20261227a"></script>
+  <script src="/js/barcode-qr.js?v=20261227b"></script>
+  <script src="/js/card-export.js?v=20261227b"></script>
+  <script src="/js/modules/cards.js?v=20261227b"></script>
+  <script src="/js/modules/students.js?v=20261227b"></script>
   <script src="/js/modules/attendance.js?v=20261227a"></script>
   <script src="/js/modules/billing.js?v=20261227a"></script>
   <script src="/js/modules/exams.js?v=20261227a"></script>
