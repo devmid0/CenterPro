@@ -1,10 +1,9 @@
-import { PLANS } from '../config.js';
 import { runtimeState } from '../runtime.js';
 import { hashPassword } from '../security/crypto.js';
 import { appendAuditLog } from '../security/audit.js';
 import { generateRandomizedForms } from '../services/exams.js';
 
-function seedPlatformDefaults(db) {
+export function seedPlatformDefaults(db) {
   // 1. Idempotently seed Founder account into platform_admins using runtime/env secrets
   const targetUsername = runtimeState.superAdminUsername || 'elalfy';
   const targetPassword = runtimeState.superAdminPassword || 'admin123';
@@ -24,22 +23,51 @@ function seedPlatformDefaults(db) {
   `).run();
 }
 
-export function seedDatabase(db) {
-  const existing = db.prepare('SELECT COUNT(*) AS cnt FROM tenants').get();
-  if (Number(existing?.cnt || 0) > 0) {
-    seedPlatformDefaults(db);
-    return;
+function initTenantCounters(db, tenantId, lastStuCodeSeq, lastBarcodeSeq) {
+  db.prepare(`
+    INSERT INTO tenant_counters (tenant_id, counter_key, last_seq)
+    VALUES (?, 'student_code', ?)
+    ON CONFLICT(tenant_id, counter_key) DO UPDATE SET last_seq = MAX(last_seq, excluded.last_seq)
+  `).run(tenantId, lastStuCodeSeq);
+
+  db.prepare(`
+    INSERT INTO tenant_counters (tenant_id, counter_key, last_seq)
+    VALUES (?, 'permanent_barcode', ?)
+    ON CONFLICT(tenant_id, counter_key) DO UPDATE SET last_seq = MAX(last_seq, excluded.last_seq)
+  `).run(tenantId, lastBarcodeSeq);
+}
+
+const DEMO_CANONICAL_IDS = {
+  'mr-ahmed': 1,
+  'dr-sara': 2,
+  altafawok: 3,
+};
+
+function insertSeededTenant(db, explicitTenantId, { slug, brandName, subject, whatsapp, primaryColor, accentColor, plan }) {
+  const parsedId = Number(explicitTenantId);
+  if (explicitTenantId !== null && explicitTenantId !== undefined && Number.isInteger(parsedId) && parsedId > 0) {
+    db.prepare(`
+      INSERT INTO tenants (id, slug, brand_name, subject, whatsapp, primary_color, accent_color, plan, module_overrides, is_demo, subscription_expires_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, '{}', 1, date('now', '+30 days'))
+    `).run(parsedId, slug, brandName, subject, whatsapp, primaryColor, accentColor, plan);
+    return parsedId;
   }
+  return db.prepare(`
+    INSERT INTO tenants (slug, brand_name, subject, whatsapp, primary_color, accent_color, plan, module_overrides, is_demo, subscription_expires_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, '{}', 1, date('now', '+30 days'))
+  `).run(slug, brandName, subject, whatsapp, primaryColor, accentColor, plan).lastInsertRowid;
+}
 
-  const demoPassHash = hashPassword('123456');
-
-  // =========================================================================
-  // Tenant 1: mr-ahmed (Basic Plan)
-  // =========================================================================
-  const t1Id = db.prepare(`
-    INSERT INTO tenants (slug, brand_name, subject, whatsapp, primary_color, accent_color, plan, module_overrides, is_demo)
-    VALUES ('mr-ahmed', 'أكاديمية أ/ أحمد الشاذلي للرياضيات', 'الرياضيات البحتة والتطبيقية', '01011223344', '#1e40af', '#f59e0b', 'basic', '{}', 1)
-  `).run().lastInsertRowid;
+function seedMrAhmed(db, demoPassHash, explicitTenantId = DEMO_CANONICAL_IDS['mr-ahmed']) {
+  const t1Id = insertSeededTenant(db, explicitTenantId, {
+    slug: 'mr-ahmed',
+    brandName: 'أكاديمية أ/ أحمد الشاذلي للرياضيات',
+    subject: 'الرياضيات البحتة والتطبيقية',
+    whatsapp: '01011223344',
+    primaryColor: '#1e40af',
+    accentColor: '#f59e0b',
+    plan: 'basic',
+  });
 
   const t1BrId = db.prepare(`
     INSERT INTO branches (tenant_id, name, address, phone)
@@ -67,16 +95,17 @@ export function seedDatabase(db) {
   `).run(t1Id, t1BrId, t1GrpId, t1RoomId, t1OwnerId);
 
   const t1Students = [
-    ['AHM-1001', 'كريم طارق محمود', '3 ثانوي', 'علمي رياضة', '01020001111', '01090001111'],
-    ['AHM-1002', 'منة الله ياسر علي', '3 ثانوي', 'علمي رياضة', '01020002222', '01090002222'],
-    ['AHM-1003', 'زياد محمد عبد الفتاح', '3 ثانوي', 'علمي رياضة', '01020003333', '01090003333'],
+    ['AHM-1001', 'CP-000001', 'كريم طارق محمود', '3 ثانوي', 'علمي رياضة', '01020001111', '01090001111'],
+    ['AHM-1002', 'CP-000002', 'منة الله ياسر علي', '3 ثانوي', 'علمي رياضة', '01020002222', '01090002222'],
+    ['AHM-1003', 'CP-000003', 'زياد محمد عبد الفتاح', '3 ثانوي', 'علمي رياضة', '01020003333', '01090003333'],
   ];
-  for (const [code, name, grade, track, phone, fPhone] of t1Students) {
+  for (const [code, barcode, name, grade, track, phone, fPhone] of t1Students) {
     db.prepare(`
-      INSERT INTO students (tenant_id, branch_id, group_id, student_code, full_name, grade, track, school, phone, father_phone, portal_pin)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'مدرسة المنصورة الثانوية', ?, ?, '1234')
-    `).run(t1Id, t1BrId, t1GrpId, code, name, grade, track, phone, fPhone);
+      INSERT INTO students (tenant_id, branch_id, group_id, student_code, permanent_barcode, full_name, grade, track, school, phone, father_phone, portal_pin)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'مدرسة المنصورة الثانوية', ?, ?, '1234')
+    `).run(t1Id, t1BrId, t1GrpId, code, barcode, name, grade, track, phone, fPhone);
   }
+  initTenantCounters(db, t1Id, 1003, t1Students.length);
 
   db.prepare(`
     INSERT INTO attendance_sessions (tenant_id, branch_id, group_id, title, topic, session_date, created_by)
@@ -103,13 +132,19 @@ export function seedDatabase(db) {
     details: { plan: 'basic' },
   });
 
-  // =========================================================================
-  // Tenant 2: dr-sara (Pro Plan)
-  // =========================================================================
-  const t2Id = db.prepare(`
-    INSERT INTO tenants (slug, brand_name, subject, whatsapp, primary_color, accent_color, plan, module_overrides, is_demo)
-    VALUES ('dr-sara', 'منصة د/ سارة المنشاوي للأحياء', 'الأحياء والجيولوجيا', '01122334455', '#0f766e', '#ec4899', 'pro', '{}', 1)
-  `).run().lastInsertRowid;
+  return t1Id;
+}
+
+function seedDrSara(db, demoPassHash, explicitTenantId = DEMO_CANONICAL_IDS['dr-sara']) {
+  const t2Id = insertSeededTenant(db, explicitTenantId, {
+    slug: 'dr-sara',
+    brandName: 'منصة د/ سارة المنشاوي للأحياء',
+    subject: 'الأحياء والجيولوجيا',
+    whatsapp: '01122334455',
+    primaryColor: '#0f766e',
+    accentColor: '#ec4899',
+    plan: 'pro',
+  });
 
   const t2BrId = db.prepare(`
     INSERT INTO branches (tenant_id, name, address, phone)
@@ -132,19 +167,20 @@ export function seedDatabase(db) {
   `).run(t2Id, t2BrId, t2RoomId, t2OwnerId).lastInsertRowid;
 
   const s2Students = [
-    ['SAR-2001', 'نور الهدى خالد إبراهيم', '3 ثانوي', 'علمي علوم', '01110001111', '01190001111'],
-    ['SAR-2002', 'آية محمود حسن', '3 ثانوي', 'علمي علوم', '01110002222', '01190002222'],
-    ['SAR-2003', 'عمر شريف مصطفى', '3 ثانوي', 'علمي علوم', '01110003333', '01190003333'],
-    ['SAR-2004', 'سلمى حسام الدين', '3 ثانوي', 'علمي علوم', '01110004444', '01190004444'],
+    ['SAR-2001', 'CP-000001', 'نور الهدى خالد إبراهيم', '3 ثانوي', 'علمي علوم', '01110001111', '01190001111'],
+    ['SAR-2002', 'CP-000002', 'آية محمود حسن', '3 ثانوي', 'علمي علوم', '01110002222', '01190002222'],
+    ['SAR-2003', 'CP-000003', 'عمر شريف مصطفى', '3 ثانوي', 'علمي علوم', '01110003333', '01190003333'],
+    ['SAR-2004', 'CP-000004', 'سلمى حسام الدين', '3 ثانوي', 'علمي علوم', '01110004444', '01190004444'],
   ];
   const t2StuIds = [];
-  for (const [code, name, grade, track, phone, fPhone] of s2Students) {
+  for (const [code, barcode, name, grade, track, phone, fPhone] of s2Students) {
     const sid = db.prepare(`
-      INSERT INTO students (tenant_id, branch_id, group_id, student_code, full_name, grade, track, school, phone, father_phone, portal_pin)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'مدرسة عباس العقاد الثانوية', ?, ?, '1234')
-    `).run(t2Id, t2BrId, t2GrpId, code, name, grade, track, phone, fPhone).lastInsertRowid;
+      INSERT INTO students (tenant_id, branch_id, group_id, student_code, permanent_barcode, full_name, grade, track, school, phone, father_phone, portal_pin)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'مدرسة عباس العقاد الثانوية', ?, ?, '1234')
+    `).run(t2Id, t2BrId, t2GrpId, code, barcode, name, grade, track, phone, fPhone).lastInsertRowid;
     t2StuIds.push(sid);
   }
+  initTenantCounters(db, t2Id, 2004, s2Students.length);
 
   db.prepare(`
     INSERT INTO booklets (tenant_id, branch_id, title, grade, price, printed_qty, issued_qty, remaining_qty, min_alert_qty, pdf_path)
@@ -176,13 +212,19 @@ export function seedDatabase(db) {
     details: { plan: 'pro' },
   });
 
-  // =========================================================================
-  // Tenant 3: altafawok (Enterprise Plan — Full Multi-Branch & 5 Roles)
-  // =========================================================================
-  const t3Id = db.prepare(`
-    INSERT INTO tenants (slug, brand_name, subject, whatsapp, primary_color, accent_color, plan, module_overrides, is_demo)
-    VALUES ('altafawok', 'سنتر التفوق التعليمي', 'جميع مواد الثانوية العامة والإعدادية', '01005566778', '#7c2d12', '#eab308', 'enterprise', '{}', 1)
-  `).run().lastInsertRowid;
+  return t2Id;
+}
+
+function seedAltafawok(db, demoPassHash, explicitTenantId = DEMO_CANONICAL_IDS.altafawok) {
+  const t3Id = insertSeededTenant(db, explicitTenantId, {
+    slug: 'altafawok',
+    brandName: 'سنتر التفوق التعليمي',
+    subject: 'جميع مواد الثانوية العامة والإعدادية',
+    whatsapp: '01005566778',
+    primaryColor: '#7c2d12',
+    accentColor: '#eab308',
+    plan: 'enterprise',
+  });
 
   const brKafrId = db.prepare(`
     INSERT INTO branches (tenant_id, name, address, phone)
@@ -194,7 +236,6 @@ export function seedDatabase(db) {
     VALUES (?, 'فرع الزقازيق', 'شارع طلبة عويضة — القومية — الزقازيق', '01005566779')
   `).run(t3Id).lastInsertRowid;
 
-  // All 5 required roles: owner, instructor, accountant, receptionist, supervisor (+ admin/secretary ready)
   const uOwnerId = db.prepare(`
     INSERT INTO users (tenant_id, branch_id, full_name, username, password_hash, role, payout_mode, payout_value)
     VALUES (?, ?, 'أ/ محمود التفوقي (المالك)', 'admin', ?, 'owner', 'fixed', 0)
@@ -225,7 +266,6 @@ export function seedDatabase(db) {
     VALUES (?, ?, 'أ/ ندى أشرف (السكرتارية والاستقبال)', 'receptionist', ?, 'receptionist', 'fixed', 4200)
   `).run(t3Id, brKafrId, demoPassHash).lastInsertRowid;
 
-  // Rooms across branches
   const rmKafr1 = db.prepare(`
     INSERT INTO rooms (tenant_id, branch_id, name, capacity, floor, equipment)
     VALUES (?, ?, 'قاعة النيل الكبرى', 60, 'الدور الأول', 'بروجكتور 4K + ساوند سيستم')
@@ -241,7 +281,6 @@ export function seedDatabase(db) {
     VALUES (?, ?, 'قاعة القومية 1', 50, 'الدور الأرضي', 'شاشة ذكية + مايك لاسلكي')
   `).run(t3Id, brZagazigId).lastInsertRowid;
 
-  // Groups across branches
   const grpPhysicsSat = db.prepare(`
     INSERT INTO groups (tenant_id, branch_id, room_id, instructor_id, name, grade, max_capacity, monthly_fee)
     VALUES (?, ?, ?, ?, 'فيزياء 3 ثانوي - السبت والثلاثاء (كفر صقر)', '3 ثانوي', 50, 350)
@@ -257,7 +296,6 @@ export function seedDatabase(db) {
     VALUES (?, ?, ?, ?, 'كيمياء 3 ثانوي - الإثنين والخميس (الزقازيق)', '3 ثانوي', 45, 380)
   `).run(t3Id, brZagazigId, rmZag1, uInstructor2Id).lastInsertRowid;
 
-  // Weekly Timetable Slots
   db.prepare(`
     INSERT INTO schedule_slots (tenant_id, branch_id, group_id, room_id, instructor_id, grade, day_of_week, start_time, end_time)
     VALUES
@@ -272,32 +310,47 @@ export function seedDatabase(db) {
     t3Id, brZagazigId, grpChemZag, rmZag1, uInstructor2Id
   );
 
-  // 12 realistic Egyptian students (including siblings sharing father_phone for portal disambiguation!)
+  // 12 realistic Egyptian students (including siblings, exempt student STU-1012, queued card STU-1011, printed card STU-1001)
   const altafawokStudents = [
-    { branch: brKafrId, group: grpPhysicsSat, code: 'STU-1001', name: 'يوسف أحمد محمود', grade: '3 ثانوي', track: 'علمي علوم', phone: '01010010001', father: '01009998881', overdue: 0, absent: 0 },
-    { branch: brKafrId, group: grpPhysicsSat, code: 'STU-1002', name: 'مريم أحمد محمود', grade: '3 ثانوي', track: 'علمي علوم', phone: '01010010002', father: '01009998881', overdue: 350, absent: 1 },
-    { branch: brKafrId, group: grpPhysicsSat, code: 'STU-1003', name: 'عبد الرحمن عادل السيد', grade: '3 ثانوي', track: 'علمي رياضة', phone: '01010010003', father: '01009998883', overdue: 350, absent: 2 },
-    { branch: brKafrId, group: grpPhysicsSat, code: 'STU-1004', name: 'حبيبة محمد إبراهيم', grade: '3 ثانوي', track: 'علمي علوم', phone: '01010010004', father: '01009998884', overdue: 0, absent: 0 },
-    { branch: brKafrId, group: grpPhysicsSat, code: 'STU-1005', name: 'مصطفى خالد حسنين', grade: '3 ثانوي', track: 'علمي رياضة', phone: '01010010005', father: '01009998885', overdue: 0, absent: 1 },
-    { branch: brKafrId, group: grpPhysicsSun, code: 'STU-1006', name: 'روان إسلام فتحي', grade: '3 ثانوي', track: 'علمي علوم', phone: '01010010006', father: '01009998886', overdue: 0, absent: 0 },
-    { branch: brKafrId, group: grpPhysicsSun, code: 'STU-1007', name: 'أحمد هشام عبد العزيز', grade: '3 ثانوي', track: 'علمي رياضة', phone: '01010010007', father: '01009998887', overdue: 200, absent: 0 },
-    { branch: brKafrId, group: grpPhysicsSun, code: 'STU-1008', name: 'فرح سامح زكريا', grade: '3 ثانوي', track: 'علمي علوم', phone: '01010010008', father: '01009998888', overdue: 0, absent: 0 },
-    { branch: brZagazigId, group: grpChemZag, code: 'STU-1009', name: 'عمر عمرو الدسوقي', grade: '3 ثانوي', track: 'علمي علوم', phone: '01010010009', father: '01009998889', overdue: 380, absent: 1 },
-    { branch: brZagazigId, group: grpChemZag, code: 'STU-1010', name: 'جنى ياسر المنصور', grade: '3 ثانوي', track: 'علمي علوم', phone: '01010010010', father: '01009998890', overdue: 0, absent: 0 },
-    { branch: brZagazigId, group: grpChemZag, code: 'STU-1011', name: 'بلال أسامة الشناوي', grade: '3 ثانوي', track: 'علمي علوم', phone: '01010010011', father: '01009998891', overdue: 0, absent: 0 },
-    { branch: brZagazigId, group: grpChemZag, code: 'STU-1012', name: 'تسنيم هاني رمضان', grade: '3 ثانوي', track: 'علمي علوم', phone: '01010010012', father: '01009998892', overdue: 0, absent: 0 },
+    { branch: brKafrId, group: grpPhysicsSat, code: 'STU-1001', barcode: 'CP-000001', name: 'يوسف أحمد محمود', grade: '3 ثانوي', track: 'علمي علوم', phone: '01010010001', father: '01009998881', overdue: 0, status: 'active', cardStatus: 'printed', cardFeePaid: 1, cardPrintCount: 1 },
+    { branch: brKafrId, group: grpPhysicsSat, code: 'STU-1002', barcode: 'CP-000002', name: 'مريم أحمد محمود', grade: '3 ثانوي', track: 'علمي علوم', phone: '01010010002', father: '01009998881', overdue: 350, status: 'active', cardStatus: 'unpaid', cardFeePaid: 0, cardPrintCount: 0 },
+    { branch: brKafrId, group: grpPhysicsSat, code: 'STU-1003', barcode: 'CP-000003', name: 'عبد الرحمن عادل السيد', grade: '3 ثانوي', track: 'علمي رياضة', phone: '01010010003', father: '01009998883', overdue: 350, status: 'active', cardStatus: 'unpaid', cardFeePaid: 0, cardPrintCount: 0 },
+    { branch: brKafrId, group: grpPhysicsSat, code: 'STU-1004', barcode: 'CP-000004', name: 'حبيبة محمد إبراهيم', grade: '3 ثانوي', track: 'علمي علوم', phone: '01010010004', father: '01009998884', overdue: 0, status: 'active', cardStatus: 'unpaid', cardFeePaid: 0, cardPrintCount: 0 },
+    { branch: brKafrId, group: grpPhysicsSat, code: 'STU-1005', barcode: 'CP-000005', name: 'مصطفى خالد حسنين', grade: '3 ثانوي', track: 'علمي رياضة', phone: '01010010005', father: '01009998885', overdue: 0, status: 'active', cardStatus: 'unpaid', cardFeePaid: 0, cardPrintCount: 0 },
+    { branch: brKafrId, group: grpPhysicsSun, code: 'STU-1006', barcode: 'CP-000006', name: 'روان إسلام فتحي', grade: '3 ثانوي', track: 'علمي علوم', phone: '01010010006', father: '01009998886', overdue: 0, status: 'active', cardStatus: 'unpaid', cardFeePaid: 0, cardPrintCount: 0 },
+    { branch: brKafrId, group: grpPhysicsSun, code: 'STU-1007', barcode: 'CP-000007', name: 'أحمد هشام عبد العزيز', grade: '3 ثانوي', track: 'علمي رياضة', phone: '01010010007', father: '01009998887', overdue: 200, status: 'active', cardStatus: 'unpaid', cardFeePaid: 0, cardPrintCount: 0 },
+    { branch: brKafrId, group: grpPhysicsSun, code: 'STU-1008', barcode: 'CP-000008', name: 'فرح سامح زكريا', grade: '3 ثانوي', track: 'علمي علوم', phone: '01010010008', father: '01009998888', overdue: 0, status: 'active', cardStatus: 'unpaid', cardFeePaid: 0, cardPrintCount: 0 },
+    { branch: brZagazigId, group: grpChemZag, code: 'STU-1009', barcode: 'CP-000009', name: 'عمر عمرو الدسوقي', grade: '3 ثانوي', track: 'علمي علوم', phone: '01010010009', father: '01009998889', overdue: 380, status: 'active', cardStatus: 'unpaid', cardFeePaid: 0, cardPrintCount: 0 },
+    { branch: brZagazigId, group: grpChemZag, code: 'STU-1010', barcode: 'CP-000010', name: 'جنى ياسر المنصور', grade: '3 ثانوي', track: 'علمي علوم', phone: '01010010010', father: '01009998890', overdue: 0, status: 'active', cardStatus: 'unpaid', cardFeePaid: 0, cardPrintCount: 0 },
+    { branch: brZagazigId, group: grpChemZag, code: 'STU-1011', barcode: 'CP-000011', name: 'بلال أسامة الشناوي', grade: '3 ثانوي', track: 'علمي علوم', phone: '01010010011', father: '01009998891', overdue: 0, status: 'active', cardStatus: 'queued', cardFeePaid: 1, cardPrintCount: 0 },
+    { branch: brZagazigId, group: grpChemZag, code: 'STU-1012', barcode: 'CP-000012', name: 'تسنيم هاني رمضان', grade: '3 ثانوي', track: 'علمي علوم', phone: '01010010012', father: '01009998892', overdue: 0, status: 'exempt', cardStatus: 'unpaid', cardFeePaid: 0, cardPrintCount: 0 },
   ];
 
   const stuIds = [];
   for (const s of altafawokStudents) {
     const sid = db.prepare(`
-      INSERT INTO students (tenant_id, branch_id, group_id, student_code, full_name, grade, track, school, phone, father_phone, address, portal_pin, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'ثانوية الشهيد الرسمية', ?, ?, 'الشرقية', '1234', 'active')
-    `).run(t3Id, s.branch, s.group, s.code, s.name, s.grade, s.track, s.phone, s.father).lastInsertRowid;
+      INSERT INTO students (
+        tenant_id, branch_id, group_id, student_code, permanent_barcode,
+        full_name, grade, track, school, phone, father_phone, address,
+        portal_pin, status, card_fee_paid, card_status, card_queued_at, card_printed_at, card_print_count
+      )
+      VALUES (
+        ?, ?, ?, ?, ?,
+        ?, ?, ?, 'ثانوية الشهيد الرسمية', ?, ?, 'الشرقية',
+        '1234', ?, ?, ?,
+        CASE WHEN ? = 'queued' THEN datetime('now') ELSE NULL END,
+        CASE WHEN ? = 'printed' THEN datetime('now') ELSE NULL END,
+        ?
+      )
+    `).run(
+      t3Id, s.branch, s.group, s.code, s.barcode,
+      s.name, s.grade, s.track, s.phone, s.father,
+      s.status, s.cardFeePaid, s.cardStatus, s.cardStatus, s.cardStatus, s.cardPrintCount
+    ).lastInsertRowid;
     stuIds.push({ id: sid, ...s });
   }
+  initTenantCounters(db, t3Id, 1012, altafawokStudents.length);
 
-  // Shifts: 1 closed shift + 1 active open shift for receptionist
   db.prepare(`
     INSERT INTO shifts (tenant_id, branch_id, user_id, status, is_locked, opening_cash, expected_cash, counted_cash, variance, closing_notes, opened_at, closed_at)
     VALUES (?, ?, ?, 'closed', 1, 500, 1550, 1550, 0, 'وردية أمس مقفولة ومتطابقة', datetime('now', '-1 day'), datetime('now', '-18 hours'))
@@ -308,12 +361,12 @@ export function seedDatabase(db) {
     VALUES (?, ?, ?, 'open', 0, 500, 1930)
   `).run(t3Id, brKafrId, uReceptionistId).lastInsertRowid;
 
-  // Invoices & Payments
-  db.prepare(`INSERT INTO receipt_counters (tenant_id, year, last_seq) VALUES (?, ?, 4)`).run(t3Id, new Date().getFullYear());
   const yr = new Date().getFullYear();
+  db.prepare(`INSERT INTO receipt_counters (tenant_id, year, last_seq) VALUES (?, ?, 4)`).run(t3Id, yr);
 
   let seq = 1;
   for (const stu of stuIds) {
+    if (stu.status === 'exempt') continue;
     const fee = stu.group === grpChemZag ? 380 : 350;
     if (stu.overdue > 0) {
       const paid = fee - stu.overdue;
@@ -342,7 +395,6 @@ export function seedDatabase(db) {
     VALUES (?, ?, ?, 'printing', 'ورق تصوير وأقلام سبورة', 180, date('now'), ?)
   `).run(t3Id, brKafrId, openShiftId, uAccountantId);
 
-  // Attendance sessions & records (so STU-1002 & STU-1003 trigger RED alert, STU-1001 triggers GREEN alert!)
   const sess1Id = db.prepare(`
     INSERT INTO attendance_sessions (tenant_id, branch_id, group_id, title, topic, session_date, created_by)
     VALUES (?, ?, ?, 'الحصة الأولى — التيار الكهربي', 'قانون أوم والمقاومة النوعية', date('now', '-7 days'), ?)
@@ -353,12 +405,11 @@ export function seedDatabase(db) {
     VALUES (?, ?, ?, 'الحصة الثانية — توصيل المقاومات', 'التوالي والتوازي والقدرة الكهربية', date('now', '-3 days'), ?)
   `).run(t3Id, brKafrId, grpPhysicsSat, uInstructorId).lastInsertRowid;
 
-  const sess3Id = db.prepare(`
+  db.prepare(`
     INSERT INTO attendance_sessions (tenant_id, branch_id, group_id, title, topic, session_date, created_by)
     VALUES (?, ?, ?, 'الحصة الثالثة — قانون أوم للدائرة المغلقة', 'قراءة الأميتر والفولتميتر', date('now'), ?)
-  `).run(t3Id, brKafrId, grpPhysicsSat, uInstructorId).lastInsertRowid;
+  `).run(t3Id, brKafrId, grpPhysicsSat, uInstructorId);
 
-  // Record history in sess1 & sess2
   db.prepare(`
     INSERT INTO attendance_records (tenant_id, session_id, student_id, status, alert_level, alert_reason, recorded_by)
     VALUES
@@ -385,7 +436,6 @@ export function seedDatabase(db) {
     t3Id, sess2Id, stuIds[4].id, uReceptionistId
   );
 
-  // Question Bank + Exam + Forms A/B/C + Results
   const qbData = [
     ['3 ثانوي', 'الكهربية', 'قانون أوم', 'easy', 'إذا زاد طول موصل للضعف مع ثبوت مساحته فإن مقاومته:', 'تقل للنصف', 'تزداد للضعف', 'تظل ثابتة', 'تزداد أربع مرات', 'B'],
     ['3 ثانوي', 'الكهربية', 'توصيل المقاومات', 'medium', 'ثلاث مقاومات متساوية قيمة كل منها 6 أوم متصلة على التوازي، المقاومة المكافئة:', '18 أوم', '6 أوم', '2 أوم', '3 أوم', 'C'],
@@ -414,7 +464,6 @@ export function seedDatabase(db) {
     username: 'instructor',
   });
 
-  // Grade sample students on Form A
   const formAKey = forms.A.answerKey;
   db.prepare(`
     INSERT INTO exam_results (tenant_id, exam_id, student_id, form_code, student_answers, score, max_score, percentage, wrong_indices_json)
@@ -428,7 +477,6 @@ export function seedDatabase(db) {
     t3Id, examId, stuIds[2].id, 'BDDDD'
   );
 
-  // Booklets & low-stock alert example
   const bk1Id = db.prepare(`
     INSERT INTO booklets (tenant_id, branch_id, title, grade, price, printed_qty, issued_qty, remaining_qty, min_alert_qty, pdf_path)
     VALUES (?, ?, 'ملزمة الفصل الأول فيزياء (شرح + 400 مسألة)', '3 ثانوي', 85, 120, 42, 78, 20, 'physics-ch1.pdf')
@@ -444,7 +492,6 @@ export function seedDatabase(db) {
     VALUES (?, ?, ?, 85, 1, ?, ?)
   `).run(t3Id, bk1Id, stuIds[0].id, `RCP-${yr}-00001`, uReceptionistId);
 
-  // HR Attendance
   db.prepare(`
     INSERT INTO hr_attendance (tenant_id, user_id, work_date, hours_worked, bonus, deduction, notes)
     VALUES
@@ -452,7 +499,6 @@ export function seedDatabase(db) {
       (?, ?, date('now'), 8, 0, 0, 'إقفال حسابات اليوم')
   `).run(t3Id, uReceptionistId, t3Id, uAccountantId);
 
-  // CRM Templates & Follow-up Tickets
   db.prepare(`
     INSERT INTO crm_templates (tenant_id, title, category, body)
     VALUES
@@ -468,7 +514,6 @@ export function seedDatabase(db) {
       (?, ?, 'سؤال عن موعد حصة التعويض', 'medium', 'in_progress', 'تم إبلاغ الطالبة بموعد التعويض', ?)
   `).run(t3Id, stuIds[2].id, uSupervisorId, t3Id, stuIds[1].id, uReceptionistId);
 
-  // Makeup Videos & Revision Events
   db.prepare(`
     INSERT INTO makeup_videos (tenant_id, grade, title, lesson_topic, duration_min, video_url, homework_prompt)
     VALUES
@@ -493,5 +538,37 @@ export function seedDatabase(db) {
     details: { plan: 'enterprise', branches: 2, students: altafawokStudents.length },
   });
 
+  return t3Id;
+}
+
+export function seedSingleTenant(db, slug, explicitTenantId = null) {
+  const normalized = String(slug || '').trim().toLowerCase();
+  const exists = db.prepare('SELECT id FROM tenants WHERE slug = ?').get(normalized);
+  if (exists) return exists.id;
+
+  const parsedId = Number(explicitTenantId);
+  const canonicalId =
+    explicitTenantId !== null && explicitTenantId !== undefined && Number.isInteger(parsedId) && parsedId > 0
+      ? parsedId
+      : (DEMO_CANONICAL_IDS[normalized] || null);
+
+  const demoPassHash = hashPassword('123456');
+  if (normalized === 'mr-ahmed') return seedMrAhmed(db, demoPassHash, canonicalId);
+  if (normalized === 'dr-sara') return seedDrSara(db, demoPassHash, canonicalId);
+  if (normalized === 'altafawok') return seedAltafawok(db, demoPassHash, canonicalId);
+  return null;
+}
+
+export function seedDatabase(db) {
+  const existing = db.prepare('SELECT COUNT(*) AS cnt FROM tenants').get();
+  if (Number(existing?.cnt || 0) > 0) {
+    seedPlatformDefaults(db);
+    return;
+  }
+
+  const demoPassHash = hashPassword('123456');
+  seedMrAhmed(db, demoPassHash, DEMO_CANONICAL_IDS['mr-ahmed']);
+  seedDrSara(db, demoPassHash, DEMO_CANONICAL_IDS['dr-sara']);
+  seedAltafawok(db, demoPassHash, DEMO_CANONICAL_IDS.altafawok);
   seedPlatformDefaults(db);
 }

@@ -13,13 +13,22 @@ export function sendJson(res, status, data, extraHeaders = {}) {
 
 export function sendError(res, err) {
   if (err instanceof HttpError) {
-    return sendJson(res, err.status, {
-      error: {
-        code: err.code,
-        message: err.message,
-        ...(err.extra ? { details: err.extra } : {}),
+    const extraHeaders = {};
+    if (err.code === 'RATE_LIMITED' && err.extra?.retryAfterSec) {
+      extraHeaders['Retry-After'] = String(err.extra.retryAfterSec);
+    }
+    return sendJson(
+      res,
+      err.status,
+      {
+        error: {
+          code: err.code,
+          message: err.message,
+          ...(err.extra ? { details: err.extra } : {}),
+        },
       },
-    });
+      extraHeaders
+    );
   }
   const msg = String(err?.message || '');
   if (msg.includes('PLATFORM_AUDIT_IMMUTABLE')) {

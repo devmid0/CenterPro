@@ -4,6 +4,10 @@
 
   let initialized = false;
   let allInvoices = [];
+  let allStudents = [];
+  let currentPage = 1;
+  let totalPages = 1;
+  let totalPayments = 0;
 
   function switchTab(tabName) {
     document.querySelectorAll('[data-bill-tab]').forEach((btn) => {
@@ -12,6 +16,41 @@
     ['payments', 'invoices', 'expenses', 'aging'].forEach((name) => {
       document.getElementById('bill-panel-' + name)?.classList.toggle('hidden', name !== tabName);
     });
+  }
+
+  function renderStudentDropdowns(searchTerm = '') {
+    const q = String(searchTerm || '').trim().toLowerCase();
+    const filtered = q
+      ? allStudents.filter((s) =>
+          String(s.full_name || '').toLowerCase().includes(q) ||
+          String(s.student_code || '').toLowerCase().includes(q) ||
+          String(s.permanent_barcode || '').toLowerCase().includes(q) ||
+          String(s.phone || '').includes(q)
+        )
+      : allStudents;
+
+    const payStuSel = document.getElementById('pay-student-select');
+    if (payStuSel) {
+      const prev = payStuSel.value;
+      payStuSel.innerHTML = filtered.length
+        ? filtered.map((s) => '<option value="' + Number(s.id) + '">' + CP.escapeHtml(s.student_code + ' — ' + s.full_name) + '</option>').join('')
+        : '<option value="">لا يوجد طالب مطابق</option>';
+      if (prev && filtered.some((s) => String(s.id) === prev)) {
+        payStuSel.value = prev;
+      }
+      syncInvoiceSelectForStudent();
+    }
+
+    const invStuSel = document.getElementById('inv-student-select');
+    if (invStuSel && !q) {
+      const prev = invStuSel.value;
+      invStuSel.innerHTML = allStudents
+        .map((s) => '<option value="' + Number(s.id) + '">' + CP.escapeHtml(s.student_code + ' — ' + s.full_name) + '</option>')
+        .join('');
+      if (prev && allStudents.some((s) => String(s.id) === prev)) {
+        invStuSel.value = prev;
+      }
+    }
   }
 
   function syncInvoiceSelectForStudent() {
@@ -53,6 +92,17 @@
     } catch (err) {
       CP.showToast(err.message || 'تعذر تحميل بيانات الإيصال', 'error');
     }
+  }
+
+  function renderPagination() {
+    const infoEl = document.getElementById('bill-page-info');
+    const prevBtn = document.getElementById('bill-prev-page-btn');
+    const nextBtn = document.getElementById('bill-next-page-btn');
+    if (infoEl) {
+      infoEl.textContent = 'صفحة ' + currentPage + ' من ' + totalPages + ' (' + totalPayments + ' إيصال)';
+    }
+    if (prevBtn) prevBtn.disabled = currentPage <= 1;
+    if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
   }
 
   function renderBilling(data) {
@@ -139,19 +189,42 @@
       btn.addEventListener('click', () => switchTab(btn.getAttribute('data-bill-tab')));
     });
 
+    document.getElementById('pay-student-search')?.addEventListener('input', (e) => {
+      renderStudentDropdowns(e.target.value);
+    });
+
+    document.getElementById('bill-prev-page-btn')?.addEventListener('click', () => {
+      if (currentPage > 1) {
+        currentPage -= 1;
+        load();
+      }
+    });
+
+    document.getElementById('bill-next-page-btn')?.addEventListener('click', () => {
+      if (currentPage < totalPages) {
+        currentPage += 1;
+        load();
+      }
+    });
+
     document.getElementById('pay-student-select')?.addEventListener('change', syncInvoiceSelectForStudent);
     document.getElementById('receipt-print-btn')?.addEventListener('click', () => window.CenterProApp.printTarget('print-receipt'));
 
     document.getElementById('pay-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const app = window.CenterProApp;
+      const studentId = Number(document.getElementById('pay-student-select').value);
+      if (!studentId) {
+        CP.showToast('يرجى اختيار طالب صحيح', 'error');
+        return;
+      }
       try {
         const res = await CP.apiFetch(app.apiBase + '/billing/payments', {
           method: 'POST',
           slug: app.slug,
           allowOfflineQueue: true,
           body: {
-            studentId: Number(document.getElementById('pay-student-select').value),
+            studentId,
             invoiceId: document.getElementById('pay-invoice-select').value ? Number(document.getElementById('pay-invoice-select').value) : null,
             amount: Number(document.getElementById('pay-amount').value),
             method: document.getElementById('pay-method').value,
@@ -160,6 +233,7 @@
         if (!res.offlineQueued) {
           CP.showToast('تم التحصيل وإصدار الإيصال ' + res.payment.receipt_number, 'success');
           document.getElementById('pay-amount').value = '';
+          currentPage = 1;
           await load();
         }
       } catch (err) {
@@ -222,21 +296,22 @@
     if (expDate && !expDate.value) expDate.value = today;
 
     const [billRes, stuRes] = await Promise.all([
-      CP.apiFetch(app.apiBase + '/billing/overview?branchId=' + encodeURIComponent(app.branchId())),
-      app.effectiveModules.students ? CP.apiFetch(app.apiBase + '/students?branchId=' + encodeURIComponent(app.branchId())) : Promise.resolve({ students: [] }),
+      CP.apiFetch(app.apiBase + '/billing/overview?page=' + currentPage + '&limit=50&branchId=' + encodeURIComponent(app.branchId())),
+      app.effectiveModules.students
+        ? CP.apiFetch(app.apiBase + '/students?limit=all&branchId=' + encodeURIComponent(app.branchId()))
+        : Promise.resolve({ students: [] }),
     ]);
 
     allInvoices = billRes.invoices || [];
-    const stuOpts = (stuRes.students || [])
-      .map((s) => '<option value="' + Number(s.id) + '">' + CP.escapeHtml(s.student_code + ' — ' + s.full_name) + '</option>')
-      .join('');
-    const payStuSel = document.getElementById('pay-student-select');
-    const invStuSel = document.getElementById('inv-student-select');
-    if (payStuSel) payStuSel.innerHTML = stuOpts;
-    if (invStuSel) invStuSel.innerHTML = stuOpts;
+    allStudents = stuRes.students || [];
+    currentPage = Number(billRes.pagination?.page || 1);
+    totalPages = Number(billRes.pagination?.totalPages || 1);
+    totalPayments = Number(billRes.pagination?.totals?.payments ?? billRes.pagination?.total ?? (billRes.payments || []).length);
 
-    syncInvoiceSelectForStudent();
+    const searchVal = document.getElementById('pay-student-search')?.value || '';
+    renderStudentDropdowns(searchVal);
     renderBilling(billRes);
+    renderPagination();
   }
 
   Mods.billing = { load };

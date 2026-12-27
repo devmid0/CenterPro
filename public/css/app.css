@@ -623,21 +623,214 @@
   border-width: 1.5px;
 }
 
+/* Students Filter Bar & Pagination */
+.stu-filters-bar {
+  align-items: stretch;
+}
+
+.stu-filter-item {
+  min-width: 155px;
+  flex: 0 1 175px;
+}
+
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.pagination-info {
+  font-family: var(--font-editorial);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Live Door Counter Strip (#att-live-counters) */
+.att-counters-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.att-counter-pill {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-inline-start: 4px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  box-shadow: var(--shadow-xs);
+}
+
+.att-counter-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.att-counter-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--text-muted);
+}
+
+.att-counter-label {
+  font-family: var(--font-editorial);
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.att-counter-num {
+  font-size: 1.32rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.att-counter-pill.is-present {
+  border-inline-start-color: var(--success);
+  background: color-mix(in srgb, var(--success-bg) 55%, var(--bg-surface));
+}
+.att-counter-pill.is-present .att-counter-dot { background: var(--success); }
+.att-counter-pill.is-present .att-counter-num { color: var(--success); }
+
+.att-counter-pill.is-absent {
+  border-inline-start-color: var(--text-muted);
+}
+.att-counter-pill.is-absent .att-counter-dot { background: var(--text-muted); }
+
+.att-counter-pill.is-paid {
+  border-inline-start-color: var(--brand-primary);
+  background: color-mix(in srgb, var(--brand-primary-soft) 55%, var(--bg-surface));
+}
+.att-counter-pill.is-paid .att-counter-dot { background: var(--brand-primary); }
+.att-counter-pill.is-paid .att-counter-num { color: var(--brand-primary-text); }
+
+.att-counter-pill.is-unpaid {
+  border-inline-start-color: var(--danger);
+  background: color-mix(in srgb, var(--danger-bg) 60%, var(--bg-surface));
+}
+.att-counter-pill.is-unpaid .att-counter-dot { background: var(--danger); }
+.att-counter-pill.is-unpaid .att-counter-num { color: var(--danger); }
+
+.att-camera-controls {
+  justify-content: flex-start;
+}
+
+.att-cam-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.att-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+  animation: attLiveDot 1.4s ease-in-out infinite;
+}
+
+@keyframes attLiveDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.75); }
+}
+
 .att-camera-box {
+  position: relative;
   border-radius: var(--radius-md);
   overflow: hidden;
   border: 1px solid var(--border-strong);
   background: #090d14;
-  max-width: 420px;
+  width: min(440px, 100%);
 }
 
 #att-camera-video {
+  display: block;
   width: 100%;
-  max-height: 260px;
+  max-height: 270px;
   object-fit: cover;
 }
 
+/* Scanner Framing Reticle Overlay (CSS-only visual guide) */
+.att-camera-reticle {
+  position: absolute;
+  inset: 14% 12%;
+  pointer-events: none;
+  border-radius: 8px;
+  box-shadow: 0 0 0 9999px rgba(9, 13, 20, 0.34);
+}
+
+.att-camera-reticle .reticle-corner {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-color: #2dd4bf;
+  border-style: solid;
+}
+
+.att-camera-reticle .reticle-corner.tl {
+  top: 0;
+  left: 0;
+  border-width: 3px 0 0 3px;
+  border-top-left-radius: 6px;
+}
+
+.att-camera-reticle .reticle-corner.tr {
+  top: 0;
+  right: 0;
+  border-width: 3px 3px 0 0;
+  border-top-right-radius: 6px;
+}
+
+.att-camera-reticle .reticle-corner.bl {
+  bottom: 0;
+  left: 0;
+  border-width: 0 0 3px 3px;
+  border-bottom-left-radius: 6px;
+}
+
+.att-camera-reticle .reticle-corner.br {
+  bottom: 0;
+  right: 0;
+  border-width: 0 3px 3px 0;
+  border-bottom-right-radius: 6px;
+}
+
+.att-camera-reticle .reticle-laser {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #2dd4bf, #5eead4, #2dd4bf, transparent);
+  box-shadow: 0 0 8px rgba(45, 212, 191, 0.85);
+  animation: reticleLaserSweep 2.1s ease-in-out infinite;
+}
+
+@keyframes reticleLaserSweep {
+  0%, 100% { top: 14%; opacity: 0.7; }
+  50% { top: 84%; opacity: 1; }
+}
+
 #att-alert-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
   padding: 0.95rem 1.15rem;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
@@ -646,6 +839,11 @@
   font-size: 0.96rem;
   font-weight: 800;
   transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+#att-alert-text {
+  flex: 1;
+  min-width: 200px;
 }
 
 #att-alert-banner.is-green {
@@ -908,6 +1106,10 @@
   width: min(760px, 100%);
 }
 
+.modal-dialog.modal-xl {
+  width: min(940px, 100%);
+}
+
 .modal-header {
   display: flex;
   align-items: center;
@@ -943,31 +1145,90 @@
   background: var(--bg-surface-alt);
 }
 
-/* CR80 Student ID Card Preview (#id-card-preview) — Physical PVC Paper Surface */
-#id-card-preview {
-  width: min(360px, 100%);
+/* Quick Collect Modal (#att-quick-collect-modal) */
+.qc-student-banner {
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-subtle);
+  border-inline-start: 4px solid var(--brand-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.qc-student-heading {
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* Security Backup Restore Box (#view-security_offline) */
+.sec-restore-box {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.85rem 0.95rem;
+  margin-bottom: 0.85rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  border: 1px dashed var(--border-strong);
+}
+
+.sec-restore-box .grow {
+  flex: 1;
+  min-width: 220px;
+}
+
+.sec-restore-box input[type="file"] {
+  width: 100%;
+  min-height: 40px;
+  padding: 0.38rem 0.65rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+[data-theme="dark"] .sec-restore-box input[type="file"] {
+  background: var(--bg-surface-alt);
+}
+
+/* CR80 Student ID Card Preview (#id-card-preview) — Physical White PVC Card Surface */
+#id-card-preview,
+.cr80-card-surface {
+  width: min(380px, 100%);
+  aspect-ratio: 85.6 / 54;
   margin-inline: auto;
   border-radius: var(--radius-lg);
-  border: 1px solid var(--border-strong);
+  border: 1px solid #cbd5e1;
   background: #ffffff;
   color: #0f172a;
   box-shadow: var(--shadow-md);
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
-#id-card-preview .text-muted {
+#id-card-preview .text-muted,
+.cr80-card-surface .text-muted {
   color: #475569;
 }
 
 .id-card-banner {
   background: var(--brand-primary);
   color: #ffffff;
-  padding: 0.7rem 1rem;
+  padding: 0.55rem 0.95rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
   font-weight: 800;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
+  flex-shrink: 0;
 }
 
 .id-card-banner .badge-neutral {
@@ -977,10 +1238,21 @@
 }
 
 .id-card-content {
-  padding: 1rem;
+  flex: 1;
+  padding: 0.78rem 0.95rem;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  justify-content: space-between;
+  gap: 0.55rem;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.id-card-student-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  line-height: 1.38;
 }
 
 .id-card-codes {
@@ -988,22 +1260,198 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding-top: 0.6rem;
+  padding-top: 0.5rem;
   border-top: 1px dashed #94a3b8;
+  direction: ltr;
 }
 
-#id-card-qr-svg {
-  width: 82px;
-  height: 82px;
+#id-card-qr-svg,
+.id-card-qr-box {
+  width: 74px;
+  height: 74px;
+  flex-shrink: 0;
   background: #ffffff;
-  padding: 4px;
+  padding: 3px;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
+  display: grid;
+  place-items: center;
 }
 
-#id-card-barcode-svg {
+#id-card-qr-svg svg,
+.id-card-qr-box svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#id-card-barcode-svg,
+.id-card-barcode-box {
   flex: 1;
-  max-height: 54px;
+  min-width: 0;
+  min-height: 54px;
+  background: #ffffff;
+  padding: 4px 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#id-card-barcode-svg svg,
+.id-card-barcode-box svg {
+  width: 100%;
+  height: 48px;
+  display: block;
+}
+
+/* Card Print Queue & A4 Batch Modal (#cards-queue-modal) */
+.cards-modal-title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.cards-queue-controls {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+}
+
+.cards-fee-field {
+  width: 155px;
+  flex-shrink: 0;
+}
+
+.cards-quick-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 230px;
+}
+
+.cards-quick-results {
+  position: relative;
+  margin-top: 0.45rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  max-height: 210px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.cards-quick-result-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.55rem 0.8rem;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 0.86rem;
+}
+
+.cards-quick-result-item:last-child {
+  border-bottom: none;
+}
+
+.cards-quick-result-item:hover {
+  background: var(--table-hover);
+}
+
+.cards-queue-actions-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.cards-a4-preview-wrap {
+  padding: 1rem;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+}
+
+.cards-history-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.cards-history-title {
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+/* Top-Level A4 Card Batch Print Sheet (#cards-a4-print-sheet) */
+.cards-a4-print-sheet {
+  display: none;
+}
+
+.cards-a4-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 85.6mm);
+  gap: 8mm 10mm;
+  justify-content: center;
+  align-content: start;
+  direction: rtl;
+}
+
+.cards-a4-card,
+.cr80-print-card {
+  position: relative;
+  width: 85.6mm;
+  height: 54mm;
+  background: #ffffff;
+  color: #0f172a;
+  border: 0.35mm solid #cbd5e1;
+  border-radius: 3mm;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  page-break-inside: avoid;
+  break-inside: avoid;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+}
+
+/* Crop / Trim Corner Guides for Cutting */
+.cards-a4-card::before,
+.cards-a4-card::after,
+.cr80-print-card::before,
+.cr80-print-card::after {
+  content: "";
+  position: absolute;
+  width: 3.5mm;
+  height: 3.5mm;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.cards-a4-card::before,
+.cr80-print-card::before {
+  top: 0;
+  left: 0;
+  border-top: 0.4mm solid #0f172a;
+  border-left: 0.4mm solid #0f172a;
+}
+
+.cards-a4-card::after,
+.cr80-print-card::after {
+  bottom: 0;
+  right: 0;
+  border-bottom: 0.4mm solid #0f172a;
+  border-right: 0.4mm solid #0f172a;
 }
 
 /* 80mm Thermal Receipt Preview (#receipt-80mm-body) — Physical Paper Surface */
@@ -1030,6 +1478,59 @@
 }
 
 /* ==========================================================================
+   Batch A4 Card Print Mode (@media print)
+   ========================================================================== */
+@media print {
+  body.print-card-batch #auth-screen,
+  body.print-card-batch #workspace-shell,
+  body.print-card-batch .modal-backdrop,
+  body.print-card-batch #toast-container,
+  body.print-card-batch #app-loading-banner {
+    display: none !important;
+  }
+
+  body.print-card-batch #cards-a4-print-sheet {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 auto !important;
+    padding: 4mm 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  body.print-card-batch .cards-a4-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, 85.6mm) !important;
+    gap: 8mm 10mm !important;
+    justify-content: center !important;
+  }
+
+  body.print-card-batch .cards-a4-card,
+  body.print-card-batch .cr80-print-card {
+    width: 85.6mm !important;
+    height: 54mm !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 0.3mm dashed #64748b !important;
+    box-shadow: none !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.print-card-batch .id-card-banner {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.print-card-batch svg,
+  body.print-card-batch svg * {
+    shape-rendering: crispEdges;
+  }
+}
+
+/* ==========================================================================
    Responsive Tablet & Mobile Drawer (768px & 390px)
    ========================================================================== */
 @media (max-width: 960px) {
@@ -1037,6 +1538,14 @@
   .split-3,
   .form-grid-3 {
     grid-template-columns: 1fr;
+  }
+
+  .att-counters-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stu-filter-item {
+    flex: 1 1 160px;
   }
 
   #mobile-menu-btn {
@@ -1085,5 +1594,30 @@
   .header-controls {
     width: 100%;
     justify-content: flex-start;
+  }
+
+  .stu-filter-item,
+  .cards-fee-field {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .att-counters-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+
+  .att-counter-pill {
+    padding: 0.65rem 0.75rem;
+  }
+
+  .id-card-codes {
+    gap: 0.5rem;
+  }
+
+  #id-card-qr-svg,
+  .id-card-qr-box {
+    width: 64px;
+    height: 64px;
   }
 }

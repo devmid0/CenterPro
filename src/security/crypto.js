@@ -39,6 +39,7 @@ export function verifyPassword(password, storedHash) {
 export function signToken(payload, secret = runtimeState.secret, ttlSeconds = 60 * 60 * 24 * 7) {
   const data = {
     ...payload,
+    tv: payload?.tv !== undefined ? Number(payload.tv) : 1,
     exp: Math.floor(Date.now() / 1000) + ttlSeconds,
   };
   const encoded = Buffer.from(JSON.stringify(data), 'utf8').toString('base64url');
@@ -59,6 +60,7 @@ export function verifyToken(token, secret = runtimeState.secret) {
     if (!parsed || typeof parsed.exp !== 'number' || parsed.exp < Math.floor(Date.now() / 1000)) {
       return null;
     }
+    parsed.tv = parsed.tv !== undefined ? Number(parsed.tv) : 1;
     return parsed;
   } catch {
     return null;

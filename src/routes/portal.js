@@ -4,6 +4,7 @@ import path from 'node:path';
 import { withTransaction } from '../db/tx.js';
 import { appendAuditLog } from '../security/audit.js';
 import { buildCookieHeader, clearCookieHeader, parseCookies, signToken, verifyToken } from '../security/crypto.js';
+import { checkAndConsumeAuthLimit, extractClientIp, resetAuthLimit } from '../security/rate-limit.js';
 import { HttpError, requireModule, requirePortalAuth } from '../security/rbac.js';
 import { safePdfFilename } from '../security/sanitize.js';
 import { getEffectiveModules } from '../services/modules.js';
@@ -35,6 +36,13 @@ function buildMinimalPdfBuffer(titleText, studentText) {
   return Buffer.from(pdf, 'utf8');
 }
 
+const SAFE_PORTAL_STUDENT_COLS = `
+  s.id, s.tenant_id, s.branch_id, s.group_id, s.student_code, s.full_name,
+  s.grade, s.track, s.school, s.phone, s.father_phone, s.mother_phone,
+  s.address, s.notes, s.status, s.created_at,
+  g.name AS group_name, b.name AS branch_name
+`;
+
 export async function handlePortalRoutes({ req, res, db, tenant, subpath, uploadsDir }) {
   if (!subpath.startsWith('/portal')) return false;
 
@@ -45,13 +53,17 @@ export async function handlePortalRoutes({ req, res, db, tenant, subpath, upload
     const payload = verifyToken(token);
     let student = null;
     if (payload && payload.kind === 'portal' && Number(payload.tenantId) === Number(tenant.id)) {
-      student = db.prepare(`
-        SELECT s.*, g.name AS group_name, b.name AS branch_name
+      const candidate = db.prepare(`
+        SELECT ${SAFE_PORTAL_STUDENT_COLS}, s.token_version AS _tv
         FROM students s
         LEFT JOIN groups g ON g.id = s.group_id
         LEFT JOIN branches b ON b.id = s.branch_id
         WHERE s.id = ? AND s.tenant_id = ?
       `).get(payload.studentId, tenant.id);
+      if (candidate && Number(payload.tv || 1) === Number(candidate._tv || 1)) {
+        const { _tv, ...safeStu } = candidate;
+        student = safeStu;
+      }
     }
 
     let demoStudentHint = null;
@@ -88,8 +100,12 @@ export async function handlePortalRoutes({ req, res, db, tenant, subpath, upload
       throw new HttpError(400, 'VALIDATION_ERROR', 'يرجى إدخال كود الطالب أو الموبايل والرمز السري PIN');
     }
 
+    const ip = extractClientIp(req);
+    const rateKey = `portal:${tenant.slug}:${ip}:${identifier.toLowerCase()}`;
+    checkAndConsumeAuthLimit(db, rateKey, { maxAttempts: 6, windowSeconds: 300, blockSeconds: 300 });
+
     const matches = db.prepare(`
-      SELECT s.*, g.name AS group_name, b.name AS branch_name
+      SELECT ${SAFE_PORTAL_STUDENT_COLS}, s.token_version AS _tv
       FROM students s
       LEFT JOIN groups g ON g.id = s.group_id
       LEFT JOIN branches b ON b.id = s.branch_id
@@ -106,6 +122,7 @@ export async function handlePortalRoutes({ req, res, db, tenant, subpath, upload
     let chosen = matches[0];
     if (matches.length > 1) {
       if (!selectedStudentId) {
+        resetAuthLimit(db, rateKey);
         return sendJson(res, 200, {
           disambiguate: true,
           candidates: matches.map((m) => ({
@@ -123,11 +140,19 @@ export async function handlePortalRoutes({ req, res, db, tenant, subpath, upload
       }
     }
 
-    const token = signToken({ kind: 'portal', tenantId: tenant.id, studentId: chosen.id });
+    resetAuthLimit(db, rateKey);
+
+    const token = signToken({
+      kind: 'portal',
+      tenantId: tenant.id,
+      studentId: chosen.id,
+      tv: Number(chosen._tv || 1),
+    });
+    const { _tv, ...safeStudent } = chosen;
     return sendJson(
       res,
       200,
-      { authenticated: true, disambiguate: false, student: chosen },
+      { authenticated: true, disambiguate: false, student: safeStudent },
       { 'Set-Cookie': buildCookieHeader('cp_portal_session', token) }
     );
   }
@@ -145,7 +170,7 @@ export async function handlePortalRoutes({ req, res, db, tenant, subpath, upload
     const student = requirePortalAuth(req, db, tenant);
 
     const studentFull = db.prepare(`
-      SELECT s.*, g.name AS group_name, b.name AS branch_name
+      SELECT ${SAFE_PORTAL_STUDENT_COLS}
       FROM students s
       LEFT JOIN groups g ON g.id = s.group_id
       LEFT JOIN branches b ON b.id = s.branch_id

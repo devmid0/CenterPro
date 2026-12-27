@@ -10,9 +10,11 @@ import {
   verifyPassword,
   verifyToken,
 } from '../security/crypto.js';
+import { checkAndConsumeAuthLimit, extractClientIp, resetAuthLimit } from '../security/rate-limit.js';
 import { assertTenantActive, HttpError, requireSuperAdmin } from '../security/rbac.js';
 import { isValidHexColor, normalizeSlug, parsePositiveInt, toCsvWithBom } from '../security/sanitize.js';
 import { getEffectiveModules, parseOverrides } from '../services/modules.js';
+import { provisionTenantCore } from '../services/tenant-provisioning.js';
 import { readJsonBody, sendJson } from './http.js';
 
 const RESERVED_SLUGS = new Set(['api', 'c', 'css', 'js', 'sw', 'app', 'portal', 'index', 'admin', 'uploads', 'data']);
@@ -89,6 +91,46 @@ function getEnrichedTenantById(db, tenantId) {
   return buildEnrichedTenants(db).find((t) => Number(t.id) === Number(tenantId)) || null;
 }
 
+async function enrichTenantsWithShardStats(db, internalRpc) {
+  const tenants = buildEnrichedTenants(db);
+  if (!internalRpc?.getTenantStats) {
+    return { tenants, shardTotals: null };
+  }
+
+  const shardStatsList = await Promise.all(
+    tenants.map((t) =>
+      internalRpc.getTenantStats(t.slug).catch(() => null)
+    )
+  );
+
+  let realStudents = 0;
+  let realBranches = 0;
+  let realUsers = 0;
+  let realReceipts = 0;
+
+  tenants.forEach((t, idx) => {
+    const st = shardStatsList[idx];
+    if (st && typeof st === 'object') {
+      t.studentsCount = Number(st.studentsCount ?? t.studentsCount);
+      t.branchesCount = Number(st.branchesCount ?? t.branchesCount);
+      t.usersCount = Number(st.usersCount ?? t.usersCount);
+      if (st.ownerName) t.ownerName = st.ownerName;
+      if (st.ownerUsername) t.ownerUsername = st.ownerUsername;
+    }
+    if (!t.isDemo) {
+      realStudents += t.studentsCount;
+      realBranches += t.branchesCount;
+      realUsers += t.usersCount;
+      realReceipts += Number(st?.receiptsCount || 0);
+    }
+  });
+
+  return {
+    tenants,
+    shardTotals: { realStudents, realBranches, realUsers, realReceipts },
+  };
+}
+
 function computeNextExpiryDate(db, currentExpiry, periodMonths) {
   const modifier = `+${periodMonths} months`;
   const row = db.prepare(`
@@ -116,7 +158,7 @@ function sanitizeOverridesInput(rawOverrides) {
   return clean;
 }
 
-export async function handleSuperAdminRoutes({ req, res, db, pathname }) {
+export async function handleSuperAdminRoutes({ req, res, db, pathname, internalRpc }) {
   // 1. Check current super-admin session
   if (req.method === 'GET' && pathname === '/api/superadmin/me') {
     const cookies = parseCookies(req.headers.cookie || '');
@@ -125,8 +167,8 @@ export async function handleSuperAdminRoutes({ req, res, db, pathname }) {
     if (!payload || payload.kind !== 'superadmin' || !payload.adminId) {
       return sendJson(res, 200, { authenticated: false, admin: null });
     }
-    const admin = db.prepare('SELECT id, username, full_name FROM platform_admins WHERE id = ?').get(payload.adminId);
-    if (!admin) {
+    const admin = db.prepare('SELECT id, username, full_name, token_version FROM platform_admins WHERE id = ?').get(payload.adminId);
+    if (!admin || Number(payload.tv || 1) !== Number(admin.token_version || 1)) {
       return sendJson(res, 200, { authenticated: false, admin: null });
     }
     return sendJson(res, 200, {
@@ -148,12 +190,23 @@ export async function handleSuperAdminRoutes({ req, res, db, pathname }) {
       throw new HttpError(400, 'MISSING_CREDENTIALS', 'يرجى إدخال اسم المستخدم وكلمة المرور');
     }
 
+    const ip = extractClientIp(req);
+    const rateKey = `superadmin:${ip}:${username.toLowerCase()}`;
+    checkAndConsumeAuthLimit(db, rateKey, { maxAttempts: 6, windowSeconds: 300, blockSeconds: 300 });
+
     const admin = db.prepare('SELECT * FROM platform_admins WHERE LOWER(username) = LOWER(?)').get(username);
     if (!admin || !verifyPassword(password, admin.password_hash)) {
       throw new HttpError(401, 'INVALID_CREDENTIALS', 'بيانات الدخول غير صحيحة');
     }
 
-    const token = signToken({ kind: 'superadmin', adminId: admin.id, username: admin.username });
+    resetAuthLimit(db, rateKey);
+
+    const token = signToken({
+      kind: 'superadmin',
+      adminId: admin.id,
+      username: admin.username,
+      tv: Number(admin.token_version || 1),
+    });
     appendPlatformAudit(db, {
       adminUsername: admin.username,
       action: 'SUPERADMIN_LOGIN',
@@ -201,13 +254,27 @@ export async function handleSuperAdminRoutes({ req, res, db, pathname }) {
       throw new HttpError(401, 'INVALID_CREDENTIALS', 'كلمة المرور الحالية غير صحيحة');
     }
 
-    db.prepare('UPDATE platform_admins SET password_hash = ? WHERE id = ?').run(hashPassword(newPassword), admin.id);
+    const nextTv = Number(adminRow.token_version || 1) + 1;
+    db.prepare('UPDATE platform_admins SET password_hash = ?, token_version = ? WHERE id = ?')
+      .run(hashPassword(newPassword), nextTv, admin.id);
     appendPlatformAudit(db, {
       adminUsername: admin.username,
       action: 'SUPERADMIN_PASSWORD_CHANGED',
     });
 
-    return sendJson(res, 200, { ok: true, message: 'تم تحديث كلمة المرور بنجاح' });
+    const refreshedToken = signToken({
+      kind: 'superadmin',
+      adminId: admin.id,
+      username: admin.username,
+      tv: nextTv,
+    });
+
+    return sendJson(
+      res,
+      200,
+      { ok: true, message: 'تم تحديث كلمة المرور بنجاح' },
+      { 'Set-Cookie': buildCookieHeader('cp_superadmin_session', refreshedToken) }
+    );
   }
 
   // 5. Platform Overview (KPIs, MRR, Plan Breakdown, Tenants, Payments, Expiring, Audit Logs)
@@ -219,7 +286,7 @@ export async function handleSuperAdminRoutes({ req, res, db, pathname }) {
     const statusFilter = String(url.searchParams.get('status') || 'all').trim().toLowerCase();
     const typeFilter = String(url.searchParams.get('type') || 'all').trim().toLowerCase();
 
-    const allTenants = buildEnrichedTenants(db);
+    const { tenants: allTenants, shardTotals: shardReceiptsSum } = await enrichTenantsWithShardStats(db, internalRpc);
 
     const todayRow = db.prepare("SELECT date('now') AS today, date('now', '+7 days') AS plus7").get();
     const todayStr = todayRow.today;
@@ -276,38 +343,46 @@ export async function handleSuperAdminRoutes({ req, res, db, pathname }) {
         WHERE t.is_demo = 0
       `).get()?.s || 0
     );
-    const totalStudents = Number(
-      db.prepare(`
-        SELECT COUNT(*) AS c
-        FROM students s
-        JOIN tenants t ON t.id = s.tenant_id
-        WHERE t.is_demo = 0
-      `).get()?.c || 0
-    );
-    const totalBranches = Number(
-      db.prepare(`
-        SELECT COUNT(*) AS c
-        FROM branches b
-        JOIN tenants t ON t.id = b.tenant_id
-        WHERE t.is_demo = 0
-      `).get()?.c || 0
-    );
-    const totalUsers = Number(
-      db.prepare(`
-        SELECT COUNT(*) AS c
-        FROM users u
-        JOIN tenants t ON t.id = u.tenant_id
-        WHERE t.is_demo = 0
-      `).get()?.c || 0
-    );
-    const totalReceipts = Number(
-      db.prepare(`
-        SELECT COUNT(*) AS c
-        FROM payments p
-        JOIN tenants t ON t.id = p.tenant_id
-        WHERE t.is_demo = 0
-      `).get()?.c || 0
-    );
+    const totalStudents = shardReceiptsSum
+      ? shardReceiptsSum.realStudents
+      : Number(
+          db.prepare(`
+            SELECT COUNT(*) AS c
+            FROM students s
+            JOIN tenants t ON t.id = s.tenant_id
+            WHERE t.is_demo = 0
+          `).get()?.c || 0
+        );
+    const totalBranches = shardReceiptsSum
+      ? shardReceiptsSum.realBranches
+      : Number(
+          db.prepare(`
+            SELECT COUNT(*) AS c
+            FROM branches b
+            JOIN tenants t ON t.id = b.tenant_id
+            WHERE t.is_demo = 0
+          `).get()?.c || 0
+        );
+    const totalUsers = shardReceiptsSum
+      ? shardReceiptsSum.realUsers
+      : Number(
+          db.prepare(`
+            SELECT COUNT(*) AS c
+            FROM users u
+            JOIN tenants t ON t.id = u.tenant_id
+            WHERE t.is_demo = 0
+          `).get()?.c || 0
+        );
+    const totalReceipts = shardReceiptsSum
+      ? shardReceiptsSum.realReceipts
+      : Number(
+          db.prepare(`
+            SELECT COUNT(*) AS c
+            FROM payments p
+            JOIN tenants t ON t.id = p.tenant_id
+            WHERE t.is_demo = 0
+          `).get()?.c || 0
+        );
 
     const planBreakdown = ['basic', 'pro', 'enterprise'].map((planKey) => {
       const meta = PLANS[planKey];
@@ -470,58 +545,32 @@ export async function handleSuperAdminRoutes({ req, res, db, pathname }) {
     const passHash = hashPassword(ownerPassword);
     const expiresAt = computeNextExpiryDate(db, null, periodMonths);
 
+    const provisionPayload = {
+      slug,
+      brandName,
+      subject,
+      whatsapp,
+      primaryColor,
+      accentColor,
+      plan,
+      moduleOverrides: overrides,
+      isDemo: 0,
+      subscriptionStatus,
+      monthlyPriceEgp,
+      subscriptionExpiresAt: expiresAt,
+      adminNotes,
+      branchNames,
+      ownerName,
+      ownerUsername,
+      ownerPasswordHash: passHash,
+      actorUsername: admin.username,
+      auditAction: 'TENANT_CREATED_BY_ADMIN',
+      auditDetails: { subscriptionStatus, periodMonths },
+    };
+
     const tenantId = withTransaction(db, () => {
-      const newTenantId = db.prepare(`
-        INSERT INTO tenants (
-          slug, brand_name, subject, whatsapp, primary_color, accent_color,
-          plan, module_overrides, is_demo, subscription_status, monthly_price_egp,
-          subscription_expires_at, admin_notes
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)
-      `).run(
-        slug,
-        brandName,
-        subject,
-        whatsapp,
-        primaryColor,
-        accentColor,
-        plan,
-        JSON.stringify(overrides),
-        subscriptionStatus,
-        monthlyPriceEgp,
-        expiresAt,
-        adminNotes
-      ).lastInsertRowid;
-
-      let firstBranchId = null;
-      for (const bName of branchNames) {
-        const bId = db.prepare(`
-          INSERT INTO branches (tenant_id, name, address, phone)
-          VALUES (?, ?, ?, ?)
-        `).run(newTenantId, bName, bName, whatsapp).lastInsertRowid;
-        if (!firstBranchId) firstBranchId = bId;
-      }
-
-      const ownerId = db.prepare(`
-        INSERT INTO users (tenant_id, branch_id, full_name, username, password_hash, role, payout_mode, payout_value)
-        VALUES (?, ?, ?, ?, ?, 'owner', 'fixed', 0)
-      `).run(newTenantId, firstBranchId, ownerName, ownerUsername, passHash).lastInsertRowid;
-
-      const roomId = db.prepare(`
-        INSERT INTO rooms (tenant_id, branch_id, name, capacity, floor, equipment)
-        VALUES (?, ?, 'القاعة الرئيسية 1', 50, 'الدور الأول', 'سبورة + بروجكتور')
-      `).run(newTenantId, firstBranchId).lastInsertRowid;
-
-      db.prepare(`
-        INSERT INTO groups (tenant_id, branch_id, room_id, instructor_id, name, grade, max_capacity, monthly_fee)
-        VALUES (?, ?, ?, ?, 'المجموعة الأولى — عام', '3 ثانوي', 50, 350)
-      `).run(newTenantId, firstBranchId, roomId, ownerId);
-
-      const welcomeBody = `أهلاً بالطالب {student_name} في ${brandName} — نتمنى لك عاماً دراسياً موفقاً.`;
-      db.prepare(`
-        INSERT INTO crm_templates (tenant_id, title, category, body)
-        VALUES (?, 'رسالة ترحيب بالانضمام', 'general', ?)
-      `).run(newTenantId, welcomeBody);
+      const { tenant: createdRow } = provisionTenantCore(db, provisionPayload);
+      const newTenantId = createdRow.id;
 
       if (recordInitialPayment) {
         const unitPrice = monthlyPriceEgp !== null ? monthlyPriceEgp : Number(PLANS[plan].priceEgp || 0);
@@ -542,16 +591,6 @@ export async function handleSuperAdminRoutes({ req, res, db, pathname }) {
         }
       }
 
-      appendAuditLog(db, {
-        tenantId: newTenantId,
-        userId: ownerId,
-        username: admin.username,
-        action: 'TENANT_CREATED_BY_ADMIN',
-        entity: 'tenants',
-        entityId: newTenantId,
-        details: { slug, plan, subscriptionStatus, periodMonths },
-      });
-
       appendPlatformAudit(db, {
         adminUsername: admin.username,
         action: 'TENANT_CREATED_BY_ADMIN',
@@ -561,6 +600,26 @@ export async function handleSuperAdminRoutes({ req, res, db, pathname }) {
 
       return newTenantId;
     });
+
+    if (internalRpc?.provisionTenant) {
+      try {
+        await internalRpc.provisionTenant(slug, {
+          ...provisionPayload,
+          explicitTenantId: tenantId,
+        });
+      } catch (err) {
+        withTransaction(db, () => {
+          db.prepare('DELETE FROM tenants WHERE id = ?').run(tenantId);
+          appendPlatformAudit(db, {
+            adminUsername: admin.username,
+            action: 'TENANT_PROVISION_COMPENSATED',
+            targetSlug: slug,
+            details: { tenantId, reason: err?.message || 'SHARD_PROVISION_FAILED' },
+          });
+        });
+        throw err;
+      }
+    }
 
     const createdTenant = getEnrichedTenantById(db, tenantId);
     return sendJson(res, 201, {
@@ -572,7 +631,7 @@ export async function handleSuperAdminRoutes({ req, res, db, pathname }) {
   // 7. Export all tenants CSV with BOM & formula guard
   if (req.method === 'GET' && pathname === '/api/superadmin/export/csv') {
     const admin = requireSuperAdmin(req, db);
-    const tenants = buildEnrichedTenants(db);
+    const { tenants } = await enrichTenantsWithShardStats(db, internalRpc);
 
     const headers = [
       'ID',
@@ -751,6 +810,21 @@ export async function handleSuperAdminRoutes({ req, res, db, pathname }) {
         },
       });
 
+      if (internalRpc?.syncTenant) {
+        await internalRpc.syncTenant(tenant.slug, {
+          brand_name: brandName,
+          whatsapp,
+          primary_color: primaryColor,
+          accent_color: accentColor,
+          plan,
+          subscription_status: subscriptionStatus,
+          monthly_price_egp: monthlyPriceEgp,
+          subscription_expires_at: subscriptionExpiresAt,
+          admin_notes: adminNotes,
+          module_overrides: JSON.stringify(nextOverrides),
+        });
+      }
+
       const updated = getEnrichedTenantById(db, tenant.id);
       return sendJson(res, 200, { tenant: updated });
     }
@@ -798,6 +872,14 @@ export async function handleSuperAdminRoutes({ req, res, db, pathname }) {
         return payment;
       });
 
+      if (internalRpc?.syncTenant) {
+        await internalRpc.syncTenant(tenant.slug, {
+          subscription_status: 'active',
+          subscription_expires_at: db.prepare('SELECT subscription_expires_at FROM tenants WHERE id = ?').get(tenant.id)?.subscription_expires_at,
+          plan,
+        });
+      }
+
       const updatedTenant = getEnrichedTenantById(db, tenant.id);
       return sendJson(res, 201, {
         payment: {
@@ -819,13 +901,24 @@ export async function handleSuperAdminRoutes({ req, res, db, pathname }) {
     if (req.method === 'POST' && subAction === 'impersonate') {
       assertTenantActive(tenant);
 
-      const owner = db.prepare(`
-        SELECT id, tenant_id, branch_id, full_name, username, role
-        FROM users
-        WHERE tenant_id = ? AND is_active = 1
-        ORDER BY CASE WHEN role = 'owner' THEN 0 WHEN role = 'admin' THEN 1 ELSE 2 END, id ASC
-        LIMIT 1
-      `).get(tenant.id);
+      let impTenantId = tenant.id;
+      let owner = null;
+
+      if (internalRpc?.impersonateTenant) {
+        const remoteImp = await internalRpc.impersonateTenant(tenant.slug, admin.username);
+        if (remoteImp?.tenantId && remoteImp?.user) {
+          impTenantId = remoteImp.tenantId;
+          owner = remoteImp.user;
+        }
+      } else {
+        owner = db.prepare(`
+          SELECT id, tenant_id, branch_id, full_name, username, role, token_version
+          FROM users
+          WHERE tenant_id = ? AND is_active = 1
+          ORDER BY CASE WHEN role = 'owner' THEN 0 WHEN role = 'admin' THEN 1 ELSE 2 END, id ASC
+          LIMIT 1
+        `).get(tenant.id);
+      }
 
       if (!owner) {
         throw new HttpError(404, 'OWNER_NOT_FOUND', 'لا يوجد حساب مدير نشط لهذا السنتر');
@@ -833,8 +926,9 @@ export async function handleSuperAdminRoutes({ req, res, db, pathname }) {
 
       const token = signToken({
         kind: 'staff',
-        tenantId: tenant.id,
+        tenantId: impTenantId,
         userId: owner.id,
+        tv: Number(owner.token_version || 1),
         impersonatedBy: admin.username,
       });
 
@@ -845,15 +939,17 @@ export async function handleSuperAdminRoutes({ req, res, db, pathname }) {
         details: { ownerUsername: owner.username },
       });
 
-      appendAuditLog(db, {
-        tenantId: tenant.id,
-        userId: owner.id,
-        username: admin.username,
-        action: 'TENANT_IMPERSONATED',
-        entity: 'tenants',
-        entityId: tenant.id,
-        details: { ownerUsername: owner.username, by: admin.username },
-      });
+      if (!internalRpc?.impersonateTenant) {
+        appendAuditLog(db, {
+          tenantId: tenant.id,
+          userId: owner.id,
+          username: admin.username,
+          action: 'TENANT_IMPERSONATED',
+          entity: 'tenants',
+          entityId: tenant.id,
+          details: { ownerUsername: owner.username, by: admin.username },
+        });
+      }
 
       return sendJson(
         res,
@@ -874,6 +970,18 @@ export async function handleSuperAdminRoutes({ req, res, db, pathname }) {
 
     // 11. DELETE /api/superadmin/tenants/:id
     if (req.method === 'DELETE' && !subAction) {
+      if (internalRpc?.deleteTenant) {
+        try {
+          await internalRpc.deleteTenant(tenant.slug);
+        } catch (err) {
+          throw new HttpError(
+            502,
+            'SHARD_DELETE_FAILED',
+            err?.message ? `فشل مسح حاوية السنتر (${err.message})` : 'فشل مسح حاوية السنتر — لم يتم حذف السنتر'
+          );
+        }
+      }
+
       withTransaction(db, () => {
         db.prepare('DELETE FROM tenants WHERE id = ?').run(tenant.id);
         appendPlatformAudit(db, {

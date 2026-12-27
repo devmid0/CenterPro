@@ -2,58 +2,71 @@
   const CP = (window.CenterPro = window.CenterPro || {});
 
   // =========================================================================
-  // 1. Standard Code-39 Scannable SVG Barcode Generator
+  // 1. Standard Code-128B Scannable Horizontal SVG Barcode Generator
   // =========================================================================
-  const CODE39_MAP = {
-    '0': 'nnnwwnwnn', '1': 'wnnwnnnnw', '2': 'nnwwnnnnw', '3': 'wnwwnnnnn',
-    '4': 'nnnwwnnnw', '5': 'wnnwwnnnn', '6': 'nnwwwnnnn', '7': 'nnnwnnwnw',
-    '8': 'wnnwnnwnn', '9': 'nnwwnnwnn', 'A': 'wnnnnwnnw', 'B': 'nnwnnwnnw',
-    'C': 'wnwnnwnnn', 'D': 'nnnnwwnnw', 'E': 'wnnnwwnnn', 'F': 'nnwnwwnnn',
-    'G': 'nnnnnwwnw', 'H': 'wnnnnwwnn', 'I': 'nnwnnwwnn', 'J': 'nnnnwwwnn',
-    'K': 'wnnnnnnww', 'L': 'nnwnnnnww', 'M': 'wnwnnnnwn', 'N': 'nnnnwnnww',
-    'O': 'wnnnwnnwn', 'P': 'nnwnwnnwn', 'Q': 'nnnnnnwww', 'R': 'wnnnnnwwn',
-    'S': 'nnwnnnwwn', 'T': 'nnnnwnwwn', 'U': 'wwnnnnnnw', 'V': 'nwwnnnnnw',
-    'W': 'wwwnnnnnn', 'X': 'nwnnwnnnw', 'Y': 'wwnnwnnnn', 'Z': 'nwwnwnnnn',
-    '-': 'nwnnnnwnw', '.': 'wwnnnnwnn', ' ': 'nwwnnnwnn', '$': 'nwnwnwnnn',
-    '/': 'nwnwnnnwn', '+': 'nwnnnwnwn', '%': 'nnnwnwnwn', '*': 'nwnnwnwnn',
-  };
+  const CODE128_PATTERNS = [
+    '212222', '222122', '222221', '121223', '121322', '131222', '122213', '122312', '132212', '221213',
+    '221312', '231212', '112232', '122132', '122231', '113222', '123122', '123221', '223211', '221132',
+    '221231', '213212', '223112', '312131', '311222', '321122', '321221', '312212', '322112', '322211',
+    '212123', '212321', '232121', '111323', '131123', '131321', '112313', '132113', '132311', '211313',
+    '231113', '231311', '112133', '112331', '132131', '113123', '113321', '133121', '313121', '211331',
+    '231131', '213113', '213311', '213131', '311123', '311321', '331121', '312113', '312311', '332111',
+    '314111', '221411', '431111', '111224', '111422', '121124', '121421', '141122', '141221', '112214',
+    '112412', '122114', '122411', '142112', '142211', '241211', '221114', '413111', '241112', '134111',
+    '111242', '121142', '121241', '114212', '124112', '124211', '411212', '421112', '421211', '212141',
+    '214121', '412121', '111143', '111341', '131141', '114113', '114311', '411113', '411311', '113141',
+    '114131', '311141', '411131', '211412', '211214', '211232', '2331112',
+  ];
 
-  function renderBarcodeSvg(rawValue) {
-    const clean = String(rawValue || 'STU-1001')
-      .toUpperCase()
-      .replace(/[^0-9A-Z\-. $/+%]/g, '');
-    const full = '*' + clean + '*';
-    const narrow = 2;
-    const wide = 5;
-    const gap = 2;
-    const height = 42;
+  function renderCode128Svg(rawValue) {
+    const clean = String(rawValue || 'CP-000001').replace(/[^\x20-\x7E]/g, '') || 'CP-000001';
+    const codes = [104]; // Start Code B
+    let checksum = 104;
 
-    let x = 8;
+    for (let i = 0; i < clean.length; i++) {
+      const code = clean.charCodeAt(i) - 32;
+      if (code >= 0 && code <= 94) {
+        codes.push(code);
+        checksum += code * (codes.length - 1);
+      }
+    }
+    codes.push(checksum % 103);
+    codes.push(106); // Stop
+
+    const unit = 2;
+    const barHeight = 42;
+    let x = 20; // 10x quiet zone
     const rects = [];
-    for (let i = 0; i < full.length; i++) {
-      const pattern = CODE39_MAP[full[i]] || CODE39_MAP['-'];
-      for (let j = 0; j < 9; j++) {
-        const w = pattern[j] === 'w' ? wide : narrow;
+
+    for (const symIdx of codes) {
+      const pattern = CODE128_PATTERNS[symIdx];
+      for (let j = 0; j < pattern.length; j++) {
+        const w = Number(pattern[j]) * unit;
         if (j % 2 === 0) {
-          rects.push('<rect x="' + x + '" y="4" width="' + w + '" height="' + height + '" fill="#0f172a"/>');
+          rects.push('<rect x="' + x + '" y="4" width="' + w + '" height="' + barHeight + '" fill="#0f172a"/>');
         }
         x += w;
       }
-      x += gap;
     }
-    const totalW = x + 6;
+
+    const totalW = x + 20;
+    const esc = CP.escapeHtml ? CP.escapeHtml(clean) : clean;
     return (
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + totalW + ' 64" width="100%" height="56" role="img" aria-label="Barcode ' +
-      CP.escapeHtml(clean) + '">' +
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + totalW + ' 64" width="100%" height="56" shape-rendering="crispEdges" role="img" aria-label="Code 128 Barcode ' +
+      esc + '">' +
       '<rect width="' + totalW + '" height="64" fill="#ffffff"/>' +
       rects.join('') +
       '<text x="' + (totalW / 2) + '" y="59" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#0f172a">' +
-      CP.escapeHtml(clean) + '</text></svg>'
+      esc + '</text></svg>'
     );
   }
 
+  function renderBarcodeSvg(rawValue) {
+    return renderCode128Svg(rawValue);
+  }
+
   // =========================================================================
-  // 2. Real Scannable QR Code Matrix SVG Generator (Version 2 / 3 Byte Mode)
+  // 2. Real Scannable QR Code Matrix SVG Generator (Version 2 / 3 / 4 Byte Mode)
   // =========================================================================
   const GF_EXP = new Uint8Array(512);
   const GF_LOG = new Uint8Array(256);
@@ -101,15 +114,19 @@
     return res.slice(data.length);
   }
 
-  // Version 2-L (25x25, 34 data codewords, 10 EC codewords) & Version 3-L (29x29, 55 data, 15 EC)
+  // Version 2-L (25x25), Version 3-L (29x29), Version 4-L (33x33)
   const QR_SPECS = [
     { version: 2, size: 25, dataCw: 34, ecCw: 10, align: 18 },
     { version: 3, size: 29, dataCw: 55, ecCw: 15, align: 22 },
+    { version: 4, size: 33, dataCw: 80, ecCw: 20, align: 26 },
   ];
 
   function buildQrMatrix(text) {
     const bytes = Array.from(new TextEncoder().encode(String(text || 'CenterPro')));
-    const spec = bytes.length <= 32 ? QR_SPECS[0] : QR_SPECS[1];
+    let spec = QR_SPECS[2];
+    if (bytes.length <= 32) spec = QR_SPECS[0];
+    else if (bytes.length <= 53) spec = QR_SPECS[1];
+
     const maxBytes = spec.dataCw - 2;
     const payload = bytes.slice(0, maxBytes);
 
@@ -118,11 +135,10 @@
       for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
     };
 
-    // Byte mode indicator (0100) + length (8 bits)
+    // Byte mode indicator (0100) + length (8 bits for V1-V9)
     pushBits(0b0100, 4);
     pushBits(payload.length, 8);
     for (const b of payload) pushBits(b, 8);
-    // Terminator
     for (let i = 0; i < 4 && bits.length < spec.dataCw * 8; i++) bits.push(0);
     while (bits.length % 8 !== 0) bits.push(0);
 
@@ -174,7 +190,6 @@
     drawFinder(0, N - 7);
     drawFinder(N - 7, 0);
 
-    // Alignment pattern (center at spec.align, spec.align)
     const ar = spec.align;
     for (let dr = -2; dr <= 2; dr++) {
       for (let dc = -2; dc <= 2; dc++) {
@@ -183,17 +198,14 @@
       }
     }
 
-    // Timing patterns
     for (let i = 8; i < N - 8; i++) {
       const val = i % 2 === 0;
       if (!fixed[6][i]) setMod(6, i, val, true);
       if (!fixed[i][6]) setMod(i, 6, val, true);
     }
 
-    // Dark module
     setMod(N - 8, 8, 1, true);
 
-    // Reserve format info cells
     for (let i = 0; i < 9; i++) {
       if (!fixed[8][i]) fixed[8][i] = true;
       if (!fixed[i][8]) fixed[i][8] = true;
@@ -203,7 +215,38 @@
       fixed[N - 1 - i][8] = true;
     }
 
-    // Place data bits (zigzag upward/downward)
+    const maskFns = [
+      (r, c) => (r + c) % 2 === 0,
+      (r) => r % 2 === 0,
+      (_r, c) => c % 3 === 0,
+      (r, c) => (r + c) % 3 === 0,
+      (r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0,
+      (r, c) => ((r * c) % 2 + (r * c) % 3) === 0,
+      (r, c) => (((r * c) % 2 + (r * c) % 3) % 2) === 0,
+      (r, c) => (((r + c) % 2 + (r * c) % 3) % 2) === 0,
+    ];
+    const formatStrings = [
+      '111011111000100',
+      '111001011110011',
+      '111110110101010',
+      '111100010011101',
+      '110011000101111',
+      '110001100011000',
+      '110110001000001',
+      '110100101110110',
+    ];
+
+    const fmtCoords1 = [
+      [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8],
+      [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8],
+    ];
+    const fmtCoords2 = [
+      [N - 1, 8], [N - 2, 8], [N - 3, 8], [N - 4, 8], [N - 5, 8], [N - 6, 8], [N - 7, 8],
+      [8, N - 8], [8, N - 7], [8, N - 6], [8, N - 5], [8, N - 4], [8, N - 3], [8, N - 2], [8, N - 1],
+    ];
+
+    // Place unmasked data bits first
+    const baseData = Array.from({ length: N }, () => new Array(N).fill(0));
     let bitIdx = 0;
     let upward = true;
     for (let col = N - 1; col > 0; col -= 2) {
@@ -213,32 +256,70 @@
         for (let dx = 0; dx < 2; dx++) {
           const c = col - dx;
           if (!fixed[row][c]) {
-            const bit = bitIdx < allBits.length ? allBits[bitIdx++] : 0;
-            // Apply mask 0: (row + c) % 2 === 0
-            const masked = ((row + c) % 2 === 0) ? (bit ^ 1) : bit;
-            mat[row][c] = masked;
+            baseData[row][c] = bitIdx < allBits.length ? allBits[bitIdx++] : 0;
           }
         }
       }
       upward = !upward;
     }
 
-    // Format string for ECC L (01) + Mask 0 (000) -> 15 bits: 111011111000100
-    const formatBits = '111011111000100'.split('').map(Number);
-    const fmtCoords1 = [
-      [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8],
-      [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8],
-    ];
-    const fmtCoords2 = [
-      [N - 1, 8], [N - 2, 8], [N - 3, 8], [N - 4, 8], [N - 5, 8], [N - 6, 8], [N - 7, 8],
-      [8, N - 8], [8, N - 7], [8, N - 6], [8, N - 5], [8, N - 4], [8, N - 3], [8, N - 2], [8, N - 1],
-    ];
-    for (let i = 0; i < 15; i++) {
-      mat[fmtCoords1[i][0]][fmtCoords1[i][1]] = formatBits[i];
-      mat[fmtCoords2[i][0]][fmtCoords2[i][1]] = formatBits[i];
+    function penaltyScore(m) {
+      let score = 0;
+      for (let r = 0; r < N; r++) {
+        let run = 1;
+        for (let c = 1; c < N; c++) {
+          if (m[r][c] === m[r][c - 1]) {
+            run++;
+            if (run === 5) score += 3;
+            else if (run > 5) score += 1;
+          } else run = 1;
+        }
+      }
+      for (let c = 0; c < N; c++) {
+        let run = 1;
+        for (let r = 1; r < N; r++) {
+          if (m[r][c] === m[r - 1][c]) {
+            run++;
+            if (run === 5) score += 3;
+            else if (run > 5) score += 1;
+          } else run = 1;
+        }
+      }
+      for (let r = 0; r < N - 1; r++) {
+        for (let c = 0; c < N - 1; c++) {
+          const v = m[r][c];
+          if (v === m[r][c + 1] && v === m[r + 1][c] && v === m[r + 1][c + 1]) score += 3;
+        }
+      }
+      return score;
     }
 
-    return mat;
+    let bestMat = null;
+    let bestPenalty = Infinity;
+    for (let maskIdx = 0; maskIdx < 8; maskIdx++) {
+      const m = mat.map((row) => row.slice());
+      const fn = maskFns[maskIdx];
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          if (!fixed[r][c]) {
+            m[r][c] = fn(r, c) ? (baseData[r][c] ^ 1) : baseData[r][c];
+          }
+        }
+      }
+      const fBits = formatStrings[maskIdx];
+      for (let i = 0; i < 15; i++) {
+        const bit = Number(fBits[i]);
+        m[fmtCoords1[i][0]][fmtCoords1[i][1]] = bit;
+        m[fmtCoords2[i][0]][fmtCoords2[i][1]] = bit;
+      }
+      const pen = penaltyScore(m);
+      if (pen < bestPenalty) {
+        bestPenalty = pen;
+        bestMat = m;
+      }
+    }
+
+    return bestMat;
   }
 
   function renderQrSvg(value) {
@@ -261,6 +342,7 @@
     );
   }
 
+  CP.renderCode128Svg = renderCode128Svg;
   CP.renderBarcodeSvg = renderBarcodeSvg;
   CP.renderQrSvg = renderQrSvg;
 })();

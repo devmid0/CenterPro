@@ -2,14 +2,21 @@ import { ROLE_LABELS_AR } from '../config.js';
 import { appendAuditLog } from '../security/audit.js';
 import { hashPassword } from '../security/crypto.js';
 import { HttpError, requireAuth, requireModule, requirePermission, requireRole, resolveTenantBranchId } from '../security/rbac.js';
-import { toCsvWithBom } from '../security/sanitize.js';
+import { parsePositiveInt, toCsvWithBom } from '../security/sanitize.js';
 import { scanStudentAttendance } from '../services/attendance.js';
-import { createDatabaseBackup, listBackups } from '../services/backup.js';
+import {
+  createDatabaseBackup,
+  exportTenantBackupJson,
+  listBackups,
+  restoreTenantBackupJson,
+} from '../services/backup.js';
 import { collectPayment } from '../services/billing.js';
 import { issueBooklet } from '../services/inventory.js';
 import { getEffectiveModules } from '../services/modules.js';
 import { processSyncBatch } from '../services/sync.js';
 import { readJsonBody, sendJson } from './http.js';
+
+const ALLOWED_STAFF_ROLES = ['owner', 'admin', 'supervisor', 'instructor', 'accountant', 'receptionist', 'secretary', 'assistant'];
 
 export async function handleSecurityAndSyncRoutes({ req, res, db, tenant, subpath, backupDir }) {
   if (req.method === 'POST' && subpath === '/sync/batch') {
@@ -33,6 +40,7 @@ export async function handleSecurityAndSyncRoutes({ req, res, db, tenant, subpat
             requirePermission(user, 'attendance:write');
             const data = scanStudentAttendance(db, {
               tenantId: tenant.id,
+              tenantSlug: tenant.slug,
               userId: user.id,
               username: user.username,
               sessionId: Number(opBody.sessionId),
@@ -131,8 +139,7 @@ export async function handleSecurityAndSyncRoutes({ req, res, db, tenant, subpat
       throw new HttpError(400, 'VALIDATION_ERROR', 'الاسم واسم المستخدم وكلمة المرور (4 أحرف+) مطلوبة');
     }
 
-    const allowedRoles = ['owner', 'admin', 'supervisor', 'instructor', 'accountant', 'receptionist', 'secretary', 'assistant'];
-    if (!allowedRoles.includes(role)) {
+    if (!ALLOWED_STAFF_ROLES.includes(role)) {
       throw new HttpError(400, 'INVALID_ROLE', 'الدور الوظيفي غير صالح');
     }
 
@@ -143,7 +150,7 @@ export async function handleSecurityAndSyncRoutes({ req, res, db, tenant, subpat
     `).run(tenant.id, branchId, fullName, username, passHash, role, payoutMode, payoutValue);
 
     const created = db.prepare(`
-      SELECT id, full_name, username, role, branch_id, payout_mode, payout_value
+      SELECT id, full_name, username, role, branch_id, payout_mode, payout_value, is_active
       FROM users WHERE id = ?
     `).get(info.lastInsertRowid);
 
@@ -160,6 +167,98 @@ export async function handleSecurityAndSyncRoutes({ req, res, db, tenant, subpat
     return sendJson(res, 201, { user: { ...created, roleAr: ROLE_LABELS_AR[created.role] || created.role } });
   }
 
+  const userPatchMatch = /^\/security\/users\/(\d+)$/.exec(subpath);
+  if (req.method === 'PATCH' && userPatchMatch) {
+    requireRole(user, 'owner', 'admin');
+    const targetId = parsePositiveInt(userPatchMatch[1]);
+    const target = db.prepare('SELECT * FROM users WHERE id = ? AND tenant_id = ?').get(targetId, tenant.id);
+    if (!target) {
+      throw new HttpError(404, 'USER_NOT_FOUND', 'المستخدم غير موجود');
+    }
+
+    const body = await readJsonBody(req);
+    const nextFullName = body.fullName !== undefined ? String(body.fullName).trim() : target.full_name;
+    if (!nextFullName) {
+      throw new HttpError(400, 'VALIDATION_ERROR', 'الاسم مطلوب');
+    }
+    const nextRole = body.role !== undefined ? String(body.role).trim() : target.role;
+    if (!ALLOWED_STAFF_ROLES.includes(nextRole)) {
+      throw new HttpError(400, 'INVALID_ROLE', 'الدور الوظيفي غير صالح');
+    }
+    const nextBranchId = body.branchId !== undefined
+      ? resolveTenantBranchId(db, tenant.id, body.branchId, target.branch_id)
+      : target.branch_id;
+    const nextIsActive = body.isActive !== undefined ? (body.isActive ? 1 : 0) : Number(target.is_active);
+    const nextPayoutMode = body.payoutMode !== undefined && ['fixed', 'percentage', 'per_student'].includes(body.payoutMode)
+      ? body.payoutMode
+      : target.payout_mode;
+    const nextPayoutValue = body.payoutValue !== undefined ? Math.max(0, Number(body.payoutValue || 0)) : Number(target.payout_value);
+
+    if (Number(target.id) === Number(user.id) && nextIsActive === 0) {
+      throw new HttpError(400, 'CANNOT_DEACTIVATE_SELF', 'لا يمكنك تعطيل حسابك الحالي');
+    }
+
+    let nextPasswordHash = target.password_hash;
+    let shouldBumpTv = nextIsActive !== Number(target.is_active) || nextRole !== target.role;
+    if (body.password !== undefined && String(body.password) !== '') {
+      if (String(body.password).length < 4) {
+        throw new HttpError(400, 'VALIDATION_ERROR', 'كلمة المرور يجب أن تكون 4 أحرف على الأقل');
+      }
+      nextPasswordHash = hashPassword(String(body.password));
+      shouldBumpTv = true;
+    }
+
+    const nextTv = shouldBumpTv ? Number(target.token_version || 1) + 1 : Number(target.token_version || 1);
+
+    db.prepare(`
+      UPDATE users
+      SET full_name = ?, role = ?, branch_id = ?, is_active = ?, payout_mode = ?, payout_value = ?, password_hash = ?, token_version = ?
+      WHERE id = ? AND tenant_id = ?
+    `).run(nextFullName, nextRole, nextBranchId, nextIsActive, nextPayoutMode, nextPayoutValue, nextPasswordHash, nextTv, target.id, tenant.id);
+
+    appendAuditLog(db, {
+      tenantId: tenant.id,
+      userId: user.id,
+      username: user.username,
+      action: 'STAFF_USER_UPDATED',
+      entity: 'users',
+      entityId: target.id,
+      details: { role: nextRole, isActive: Boolean(nextIsActive), sessionsRevoked: shouldBumpTv },
+    });
+
+    const updated = db.prepare(`
+      SELECT id, full_name, username, role, branch_id, payout_mode, payout_value, is_active
+      FROM users WHERE id = ?
+    `).get(target.id);
+
+    return sendJson(res, 200, { user: { ...updated, roleAr: ROLE_LABELS_AR[updated.role] || updated.role } });
+  }
+
+  const revokeSessionsMatch = /^\/security\/users\/(\d+)\/revoke-sessions$/.exec(subpath);
+  if (req.method === 'POST' && revokeSessionsMatch) {
+    requireRole(user, 'owner', 'admin');
+    const targetId = parsePositiveInt(revokeSessionsMatch[1]);
+    const target = db.prepare('SELECT id, username, token_version FROM users WHERE id = ? AND tenant_id = ?').get(targetId, tenant.id);
+    if (!target) {
+      throw new HttpError(404, 'USER_NOT_FOUND', 'المستخدم غير موجود');
+    }
+
+    db.prepare('UPDATE users SET token_version = token_version + 1 WHERE id = ? AND tenant_id = ?')
+      .run(target.id, tenant.id);
+
+    appendAuditLog(db, {
+      tenantId: tenant.id,
+      userId: user.id,
+      username: user.username,
+      action: 'USER_SESSIONS_REVOKED',
+      entity: 'users',
+      entityId: target.id,
+      details: { targetUsername: target.username },
+    });
+
+    return sendJson(res, 200, { ok: true, userId: target.id });
+  }
+
   if (req.method === 'GET' && subpath === '/security/export') {
     if (!['owner', 'admin', 'accountant', 'supervisor'].includes(user.role)) {
       requirePermission(user, 'security:export');
@@ -170,13 +269,13 @@ export async function handleSecurityAndSyncRoutes({ req, res, db, tenant, subpat
     let csvContent = '';
     if (entity === 'students') {
       const rows = db.prepare(`
-        SELECT s.student_code, s.full_name, s.grade, s.track, s.phone, s.father_phone, s.status, g.name AS group_name
+        SELECT s.student_code, s.permanent_barcode, s.full_name, s.grade, s.track, s.phone, s.father_phone, s.status, g.name AS group_name
         FROM students s LEFT JOIN groups g ON g.id = s.group_id
         WHERE s.tenant_id = ? ORDER BY s.id ASC
       `).all(tenant.id);
       csvContent = toCsvWithBom(
-        ['كود الطالب', 'الاسم', 'الصف', 'الشعبة', 'المجموعة', 'موبايل الطالب', 'موبايل ولي الأمر', 'الحالة'],
-        rows.map((r) => [r.student_code, r.full_name, r.grade, r.track, r.group_name || '', r.phone, r.father_phone, r.status])
+        ['كود الطالب', 'الباركود الدائم', 'الاسم', 'الصف', 'الشعبة', 'المجموعة', 'موبايل الطالب', 'موبايل ولي الأمر', 'الحالة'],
+        rows.map((r) => [r.student_code, r.permanent_barcode, r.full_name, r.grade, r.track, r.group_name || '', r.phone, r.father_phone, r.status])
       );
     } else if (entity === 'payments') {
       const rows = db.prepare(`
@@ -248,6 +347,38 @@ export async function handleSecurityAndSyncRoutes({ req, res, db, tenant, subpat
       details: backup,
     });
     return sendJson(res, 201, { backup });
+  }
+
+  if (req.method === 'GET' && subpath === '/security/backup/download') {
+    requireRole(user, 'owner', 'admin');
+    const dump = exportTenantBackupJson(db, tenant.id);
+    appendAuditLog(db, {
+      tenantId: tenant.id,
+      userId: user.id,
+      username: user.username,
+      action: 'BACKUP_DOWNLOADED',
+      entity: 'backups',
+      entityId: tenant.slug,
+      details: { students: dump.tables.students.length },
+    });
+
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Disposition': `attachment; filename="centerpro-${tenant.slug}-backup.json"`,
+      'Cache-Control': 'no-store',
+    });
+    res.end(JSON.stringify(dump, null, 2));
+    return true;
+  }
+
+  if (req.method === 'POST' && subpath === '/security/restore') {
+    requireRole(user, 'owner', 'admin');
+    const body = await readJsonBody(req, 10 * 1024 * 1024);
+    const restoredCounts = restoreTenantBackupJson(db, tenant.id, body, {
+      actorUserId: user.id,
+      actorUsername: user.username,
+    });
+    return sendJson(res, 200, { ok: true, restoredCounts });
   }
 
   return false;

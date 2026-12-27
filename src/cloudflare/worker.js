@@ -1,11 +1,13 @@
 import { DurableObject } from 'cloudflare:workers';
 import { SCHEMA_SQL } from '../db/schema-sql.js';
 import { seedDatabase } from '../db/seed.js';
-import { ensureSchemaMigrations } from '../db/tx.js';
+import { ensurePreSchemaMigrations, ensureSchemaMigrations } from '../db/tx.js';
 import { handleApiRequest } from '../routes/api-router.js';
 import { sendError, sendJson } from '../routes/http.js';
-import { configureRuntime, normalizeAdminRoute } from '../runtime.js';
+import { configureRuntime, normalizeAdminRoute, runtimeState } from '../runtime.js';
 import { DoSqliteAdapter } from './do-sqlite-adapter.js';
+import { createDoInternalRpc, handleInternalRequest } from './internal-rpc.js';
+import { DEMO_SLUGS, hydrateTenantShardFromPrimary } from './shard-hydration.js';
 
 function headersToPlainObject(headers) {
   const out = {};
@@ -76,9 +78,10 @@ export class CenterProStore extends DurableObject {
     super(ctx, env);
     this.db = null;
     this.initialized = false;
+    this.shardRole = null;
   }
 
-  async ensureBootstrapped(isHttps) {
+  async ensureBootstrapped(isHttps, shardHeader = 'primary', pathname = '') {
     configureRuntime({
       secret: this.env.CENTERPRO_SECRET,
       superAdminUsername: this.env.SUPERADMIN_USERNAME,
@@ -92,20 +95,69 @@ export class CenterProStore extends DurableObject {
 
     await this.ctx.blockConcurrencyWhile(async () => {
       if (this.initialized && this.db) return;
-      const adapter = new DoSqliteAdapter(this.ctx.storage);
-      adapter.exec(SCHEMA_SQL);
-      ensureSchemaMigrations(adapter);
-      seedDatabase(adapter);
-      this.db = adapter;
-      this.initialized = true;
+      let adapter = this.db;
+      if (!adapter) {
+        adapter = new DoSqliteAdapter(this.ctx.storage);
+        ensurePreSchemaMigrations(adapter);
+        adapter.exec(SCHEMA_SQL);
+        ensureSchemaMigrations(adapter);
+      }
+
+      const shard = String(shardHeader || 'primary').toLowerCase();
+      this.shardRole = shard;
+
+      if (shard.startsWith('tenant:')) {
+        const slug = shard.slice(7);
+        const skipHydration =
+          pathname === '/_internal/tenant/provision' ||
+          pathname === '/_internal/tenant/delete';
+
+        if (!skipHydration) {
+          const tenantCount = Number(adapter.prepare('SELECT COUNT(*) AS c FROM tenants').get()?.c || 0);
+          if (tenantCount === 0) {
+            const internalRpc = createDoInternalRpc(this.env, runtimeState.secret);
+            await hydrateTenantShardFromPrimary({
+              db: adapter,
+              slug,
+              internalRpc,
+              demoSlugs: DEMO_SLUGS,
+            });
+          }
+        }
+
+        this.db = adapter;
+        const finalCount = Number(adapter.prepare('SELECT COUNT(*) AS c FROM tenants').get()?.c || 0);
+        this.initialized = finalCount > 0;
+      } else {
+        seedDatabase(adapter);
+        this.db = adapter;
+        this.initialized = true;
+      }
     });
   }
 
   async fetch(request) {
     const url = new URL(request.url);
-    await this.ensureBootstrapped(url.protocol === 'https:');
+    const shardHeader = request.headers.get('x-centerpro-shard') || 'primary';
+    await this.ensureBootstrapped(url.protocol === 'https:', shardHeader, url.pathname);
+
+    const internalRpc = createDoInternalRpc(this.env, runtimeState.secret);
 
     return runNodeStyleHandler(request, async ({ req, res, pathname }) => {
+      if (pathname.startsWith('/_internal/')) {
+        const handled = await handleInternalRequest({
+          req,
+          res,
+          db: this.db,
+          pathname,
+          secret: runtimeState.secret,
+        });
+        if (!handled) {
+          sendJson(res, 404, { error: { code: 'NOT_FOUND', message: 'المسار الداخلي غير موجود' } });
+        }
+        return;
+      }
+
       const handled = await handleApiRequest({
         req,
         res,
@@ -113,6 +165,7 @@ export class CenterProStore extends DurableObject {
         pathname,
         backupDir: null,
         uploadsDir: null,
+        internalRpc,
       });
       if (!handled) {
         sendJson(res, 404, { error: { code: 'NOT_FOUND', message: 'المسار غير موجود' } });
@@ -144,10 +197,27 @@ export default {
     const url = new URL(request.url);
     const pathname = url.pathname;
 
+    // Never expose internal DO RPC endpoints externally
+    if (pathname.startsWith('/_internal/')) {
+      return new Response(JSON.stringify({ error: { code: 'NOT_FOUND', message: 'المسار غير موجود' } }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      });
+    }
+
     if (pathname.startsWith('/api/')) {
-      const id = env.CENTERPRO_DB.idFromName('primary');
+      const tenantMatch = /^\/api\/t\/([a-z0-9-]+)(\/.*)?$/i.exec(pathname);
+      let shardName = 'primary';
+      if (tenantMatch) {
+        shardName = `tenant:${tenantMatch[1].toLowerCase()}`;
+      }
+
+      const id = env.CENTERPRO_DB.idFromName(shardName);
       const stub = env.CENTERPRO_DB.get(id);
-      return stub.fetch(request);
+      const fwdHeaders = new Headers(request.headers);
+      fwdHeaders.set('X-CenterPro-Shard', shardName);
+      const fwdReq = new Request(request, { headers: fwdHeaders });
+      return stub.fetch(fwdReq);
     }
 
     if (request.method === 'GET' || request.method === 'HEAD') {

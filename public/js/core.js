@@ -77,11 +77,20 @@
         audioCtx.resume().catch(() => {});
       }
       const now = audioCtx.currentTime;
-      const notes = kind === 'red' ? [260, 190] : [587.33, 880];
+      const notes = kind === 'red'
+        ? [260, 190]
+        : kind === 'repeat'
+          ? [440, 440]
+          : [587.33, 880];
+      const waveType = kind === 'red'
+        ? 'sawtooth'
+        : kind === 'repeat'
+          ? 'triangle'
+          : 'sine';
       notes.forEach((freq, idx) => {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.type = kind === 'red' ? 'sawtooth' : 'sine';
+        osc.type = waveType;
         osc.frequency.setValueAtTime(freq, now + idx * 0.12);
         gain.gain.setValueAtTime(0.001, now + idx * 0.12);
         gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.12 + 0.02);
@@ -123,7 +132,28 @@
     } catch {
       // ignore storage quota errors
     }
+    if (CP.OfflineDB && typeof CP.OfflineDB.setPendingOps === 'function') {
+      CP.OfflineDB.setPendingOps(slug, items).catch(() => {});
+    }
     updateOfflineBadge(slug);
+  }
+
+  async function hydrateOfflineQueue(slug) {
+    if (!CP.OfflineDB || typeof CP.OfflineDB.getPendingOps !== 'function') return;
+    try {
+      const localItems = getOfflineQueue(slug);
+      const idbItems = await CP.OfflineDB.getPendingOps(slug);
+      if (localItems.length === 0 && idbItems.length > 0) {
+        try {
+          localStorage.setItem(queueStorageKey(slug), JSON.stringify(idbItems));
+        } catch {}
+        updateOfflineBadge(slug);
+      } else if (localItems.length > 0 && idbItems.length === 0) {
+        await CP.OfflineDB.setPendingOps(slug, localItems);
+      }
+    } catch {
+      // ignore IDB hydration errors
+    }
   }
 
   function enqueueOfflineOp(slug, op) {
@@ -312,6 +342,7 @@
   CP.generateClientOpId = generateClientOpId;
   CP.getOfflineQueue = getOfflineQueue;
   CP.saveOfflineQueue = saveOfflineQueue;
+  CP.hydrateOfflineQueue = hydrateOfflineQueue;
   CP.enqueueOfflineOp = enqueueOfflineOp;
   CP.updateOfflineBadge = updateOfflineBadge;
   CP.isOfflineSimEnabled = isOfflineSimEnabled;

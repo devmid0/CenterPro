@@ -3,6 +3,7 @@ import { handleAttendanceRoutes } from './attendance.js';
 import { handleAuthAndTenantRoutes } from './auth.js';
 import { handleBillingRoutes } from './billing.js';
 import { handleBranchesRoutes } from './branches.js';
+import { handleCardsRoutes } from './cards.js';
 import { handleCrmRoutes } from './crm.js';
 import { handleExamsRoutes } from './exams.js';
 import { handleHrRoutes } from './hr.js';
@@ -16,7 +17,7 @@ import { handleSecurityAndSyncRoutes } from './security.js';
 import { handleStudentsRoutes } from './students.js';
 import { handleSuperAdminRoutes } from './superadmin.js';
 
-export async function handleApiRequest({ req, res, db, pathname, backupDir, uploadsDir }) {
+export async function handleApiRequest({ req, res, db, pathname, backupDir, uploadsDir, internalRpc = null }) {
   // 1. Healthcheck
   if (req.method === 'GET' && pathname === '/api/health') {
     sendJson(res, 200, { ok: true, service: 'CenterPro' });
@@ -25,7 +26,7 @@ export async function handleApiRequest({ req, res, db, pathname, backupDir, uplo
 
   // 2. SaaS public endpoints
   if (pathname.startsWith('/api/saas/')) {
-    const handled = await handleSaasRoutes({ req, res, db, pathname });
+    const handled = await handleSaasRoutes({ req, res, db, pathname, internalRpc });
     if (handled !== false) return true;
     sendJson(res, 404, { error: { code: 'NOT_FOUND', message: 'المسار غير موجود' } });
     return true;
@@ -33,7 +34,7 @@ export async function handleApiRequest({ req, res, db, pathname, backupDir, uplo
 
   // 3. Super-Admin / Platform Founder endpoints
   if (pathname.startsWith('/api/superadmin/')) {
-    const handled = await handleSuperAdminRoutes({ req, res, db, pathname });
+    const handled = await handleSuperAdminRoutes({ req, res, db, pathname, internalRpc });
     if (handled !== false) return true;
     sendJson(res, 404, { error: { code: 'NOT_FOUND', message: 'المسار غير موجود' } });
     return true;
@@ -50,6 +51,7 @@ export async function handleApiRequest({ req, res, db, pathname, backupDir, uplo
     const handlers = [
       handleAuthAndTenantRoutes,
       handleStudentsRoutes,
+      handleCardsRoutes,
       handleAttendanceRoutes,
       handleBillingRoutes,
       handleExamsRoutes,
@@ -64,7 +66,7 @@ export async function handleApiRequest({ req, res, db, pathname, backupDir, uplo
     ];
 
     for (const fn of handlers) {
-      const handled = await fn({ req, res, db, tenant, subpath, backupDir, uploadsDir });
+      const handled = await fn({ req, res, db, tenant, subpath, backupDir, uploadsDir, internalRpc });
       if (handled !== false) return true;
     }
     sendJson(res, 404, { error: { code: 'NOT_FOUND', message: 'نقطة النهاية غير موجودة' } });

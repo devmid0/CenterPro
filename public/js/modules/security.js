@@ -17,13 +17,33 @@
     if (usersTbody) {
       usersTbody.innerHTML = (data.users || []).map((u) =>
         '<tr>' +
-          '<td><strong>' + CP.escapeHtml(u.full_name) + '</strong></td>' +
+          '<td><strong>' + CP.escapeHtml(u.full_name) + '</strong>' +
+            (Number(u.is_active) === 0 ? ' <span class="badge badge-danger">معطل</span>' : '') +
+          '</td>' +
           '<td class="ltr-num">' + CP.escapeHtml(u.username) + '</td>' +
           '<td><span class="badge badge-primary">' + CP.escapeHtml(u.roleAr) + '</span></td>' +
           '<td>' + CP.escapeHtml(u.branch_name || 'كل الفروع') + '</td>' +
-          '<td class="ltr-num">' + CP.escapeHtml(u.payout_mode) + ' (' + Number(u.payout_value) + ')</td>' +
+          '<td class="ltr-num">' + CP.escapeHtml(u.payout_mode) + ' (' + Number(u.payout_value) + ')' +
+            ' <button type="button" class="btn btn-ghost btn-sm text-danger" data-sec-revoke="' + Number(u.id) + '" style="margin-inline-start:0.4rem;">إنهاء الجلسات</button>' +
+          '</td>' +
         '</tr>'
       ).join('');
+
+      usersTbody.querySelectorAll('[data-sec-revoke]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const uid = Number(btn.getAttribute('data-sec-revoke'));
+          try {
+            await CP.apiFetch(app.apiBase + '/security/users/' + uid + '/revoke-sessions', {
+              method: 'POST',
+              body: {},
+            });
+            CP.showToast('تم إنهاء كافة جلسات المستخدم بنجاح', 'success');
+            await load();
+          } catch (err) {
+            CP.showToast(err.message || 'تعذر إنهاء الجلسات', 'error');
+          }
+        });
+      });
     }
 
     const backupsList = document.getElementById('sec-backups-list');
@@ -33,7 +53,7 @@
           '<span class="ltr-num" style="font-size:0.82rem;">' + CP.escapeHtml(b.filename) + '</span>' +
           '<span class="badge badge-neutral ltr-num">' + Math.max(1, Math.round(Number(b.sizeBytes) / 1024)) + ' KB</span>' +
         '</div>'
-      ).join('') || '<div class="text-muted">لم يتم إنشاء نسخ احتياطية بعد.</div>';
+      ).join('') || '<div class="text-muted">لم يتم إنشاء نسخ احتياطية محلية بعد — يمكنك تحميل نسخة JSON في أي وقت.</div>';
     }
 
     const auditTbody = document.getElementById('sec-audit-tbody');
@@ -85,6 +105,55 @@
         await load();
       } catch (err) {
         CP.showToast(err.message || 'تعذر إنشاء النسخة الاحتياطية', 'error');
+      }
+    });
+
+    document.getElementById('sec-backup-download-btn')?.addEventListener('click', async () => {
+      const app = window.CenterProApp;
+      try {
+        const data = await CP.apiFetch(app.apiBase + '/security/backup/download');
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'centerpro-' + app.slug + '-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        CP.showToast('تم تحميل النسخة الاحتياطية الكاملة بنجاح', 'success');
+      } catch (err) {
+        CP.showToast(err.message || 'تعذر تحميل النسخة الاحتياطية', 'error');
+      }
+    });
+
+    document.getElementById('sec-restore-btn')?.addEventListener('click', async () => {
+      const app = window.CenterProApp;
+      const fileInput = document.getElementById('sec-restore-file-input');
+      const file = fileInput?.files?.[0];
+      if (!file) {
+        CP.showToast('يرجى اختيار ملف نسخة احتياطية (.json) أولاً', 'warning');
+        return;
+      }
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        if (!parsed || parsed.format !== 'centerpro-tenant-backup-v1' || !parsed.tables) {
+          CP.showToast('صيغة ملف الاستعادة غير صالحة', 'error');
+          return;
+        }
+        const res = await CP.apiFetch(app.apiBase + '/security/restore', {
+          method: 'POST',
+          body: parsed,
+        });
+        fileInput.value = '';
+        CP.showToast(
+          'تمت الاستعادة بنجاح (' + Number(res.restoredCounts?.students || 0) + ' طالب)',
+          'success'
+        );
+        await app.refreshBootstrap();
+      } catch (err) {
+        CP.showToast(err.message || 'تعذر استعادة النسخة الاحتياطية', 'error');
       }
     });
 

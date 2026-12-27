@@ -292,6 +292,11 @@
               <p class="view-subtitle">إدارة ملفات الطلاب، التحويل بين المجموعات، وطباعة كارنيه الباركود و QR</p>
             </div>
             <div class="view-actions">
+              <button id="cards-open-queue-btn" type="button" class="btn btn-secondary">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6.5 16a3.5 3.5 0 0 1 5 0"/><line x1="14" y1="9" x2="18" y2="9"/><line x1="14" y1="13" x2="18" y2="13"/></svg>
+                <span>قائمة طباعة الكروت</span>
+                <span id="cards-queue-count-badge" class="badge badge-primary ltr-num">0</span>
+              </button>
               <button id="stu-add-btn" type="button" class="btn btn-primary">
                 + إضافة طالب جديد
               </button>
@@ -299,21 +304,40 @@
           </div>
 
           <div class="card">
-            <div class="toolbar-row">
+            <div class="toolbar-row stu-filters-bar">
               <div class="grow">
                 <label for="stu-search-input" class="sr-only">بحث عن طالب</label>
-                <input id="stu-search-input" type="search" placeholder="ابحث بالاسم أو الكود أو رقم الموبايل..." />
+                <input id="stu-search-input" type="search" placeholder="ابحث بالاسم أو الكود أو الباركود الدائم أو الموبايل..." />
               </div>
-              <div style="min-width:165px;">
+              <div class="stu-filter-item">
                 <label for="stu-status-filter" class="sr-only">تصفية بالحالة</label>
                 <select id="stu-status-filter">
                   <option value="all">كل الحالات</option>
                   <option value="active">منتظم</option>
+                  <option value="exempt">منحة / إعفاء</option>
                   <option value="suspended">موقوف مؤقتاً</option>
                   <option value="dropped">منقطع</option>
                 </select>
               </div>
-              <div style="min-width:185px;">
+              <div class="stu-filter-item">
+                <label for="stu-payment-filter" class="sr-only">تصفية بحالة الدفع</label>
+                <select id="stu-payment-filter">
+                  <option value="all">كل حالات الدفع</option>
+                  <option value="paid">خالص</option>
+                  <option value="unpaid">عليه متأخرات</option>
+                  <option value="exempt">منحة / إعفاء</option>
+                </select>
+              </div>
+              <div class="stu-filter-item">
+                <label for="stu-card-status-filter" class="sr-only">تصفية بحالة الكارت</label>
+                <select id="stu-card-status-filter">
+                  <option value="all">كل حالات الكارت</option>
+                  <option value="unpaid">لم يدفع الكارت</option>
+                  <option value="queued">في قائمة الطباعة</option>
+                  <option value="printed">تم الطباعة</option>
+                </select>
+              </div>
+              <div class="stu-filter-item">
                 <label for="stu-group-filter" class="sr-only">تصفية بالمجموعة</label>
                 <select id="stu-group-filter">
                   <option value="all">كل المجموعات</option>
@@ -323,20 +347,33 @@
           </div>
 
           <div class="table-wrap">
-            <table class="data-table">
+            <table id="stu-table" class="data-table">
               <thead>
                 <tr>
-                  <th>الكود</th>
+                  <th>الكود / الباركود الدائم</th>
                   <th>اسم الطالب</th>
                   <th>الصف والشعبة</th>
                   <th>المجموعة</th>
                   <th>موبايل الطالب / ولي الأمر</th>
                   <th>الحالة والمالية</th>
+                  <th>حالة الكارت</th>
                   <th>إجراءات</th>
                 </tr>
               </thead>
               <tbody id="stu-table-body"></tbody>
             </table>
+          </div>
+
+          <div id="stu-pagination-bar" class="pagination-bar" aria-label="ترقيم صفحات الطلاب">
+            <button id="stu-prev-page-btn" type="button" class="btn btn-secondary btn-sm">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              <span>السابق</span>
+            </button>
+            <span id="stu-page-info" class="pagination-info">صفحة 1 من 1</span>
+            <button id="stu-next-page-btn" type="button" class="btn btn-secondary btn-sm">
+              <span>التالي</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
           </div>
         </section>
 
@@ -350,6 +387,15 @@
               <p class="view-subtitle">امسح كارنيه الطالب أو اكتب الكود للتسجيل الفوري مع تنبيه السداد وتعويض الغياب</p>
             </div>
             <div class="view-actions">
+              <span id="att-roster-sync-status" class="badge badge-neutral">جاري تحميل القائمة...</span>
+              <button id="att-roster-refresh-btn" type="button" class="btn btn-secondary btn-sm">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                <span>تحديث القائمة المحلية</span>
+              </button>
+              <button id="att-open-card-queue-btn" type="button" class="btn btn-secondary btn-sm">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6.5 16a3.5 3.5 0 0 1 5 0"/><line x1="14" y1="9" x2="18" y2="9"/><line x1="14" y1="13" x2="18" y2="13"/></svg>
+                <span>قائمة طباعة الكروت</span>
+              </button>
               <button id="att-new-session-btn" type="button" class="btn btn-secondary">+ حصة جديدة</button>
               <button id="att-sweep-btn" type="button" class="btn btn-accent">رصد الغائبين الآن</button>
             </div>
@@ -386,16 +432,51 @@
             </form>
           </div>
 
+          <!-- Live Door Counter Strip -->
+          <div id="att-live-counters" class="att-counters-strip" aria-label="إحصائيات الحضور والسداد الفورية">
+            <div class="att-counter-pill is-present">
+              <div class="att-counter-meta">
+                <span class="att-counter-dot" aria-hidden="true"></span>
+                <span class="att-counter-label">حاضر</span>
+              </div>
+              <strong id="att-count-present" class="att-counter-num ltr-num">0</strong>
+            </div>
+            <div class="att-counter-pill is-absent">
+              <div class="att-counter-meta">
+                <span class="att-counter-dot" aria-hidden="true"></span>
+                <span class="att-counter-label">غائب</span>
+              </div>
+              <strong id="att-count-absent" class="att-counter-num ltr-num">0</strong>
+            </div>
+            <div class="att-counter-pill is-paid">
+              <div class="att-counter-meta">
+                <span class="att-counter-dot" aria-hidden="true"></span>
+                <span class="att-counter-label">دافع / خالص</span>
+              </div>
+              <strong id="att-count-paid" class="att-counter-num ltr-num">0</strong>
+            </div>
+            <div class="att-counter-pill is-unpaid">
+              <div class="att-counter-meta">
+                <span class="att-counter-dot" aria-hidden="true"></span>
+                <span class="att-counter-label">غير دافع</span>
+              </div>
+              <strong id="att-count-unpaid" class="att-counter-num ltr-num">0</strong>
+            </div>
+          </div>
+
           <!-- Fast Scan Hero Banner -->
           <div class="att-scan-hero">
             <div class="att-scan-row">
               <label for="att-scan-input" class="sr-only">كود الطالب أو الباركود</label>
               <input id="att-scan-input" type="text" class="ltr-num" placeholder="امسح QR / باركود الطالب أو اكتب الكود واضغط Enter..." autocomplete="off" />
               <button id="att-scan-submit-btn" type="button" class="btn btn-primary btn-lg">تسجيل الحضور</button>
-              <button id="att-camera-btn" type="button" class="btn btn-secondary btn-lg">فتح الكاميرا</button>
+              <button id="att-camera-btn" type="button" class="btn btn-secondary btn-lg">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                <span>فتح الكاميرا (مسح مستمر)</span>
+              </button>
             </div>
 
-            <div class="toolbar-row">
+            <div class="toolbar-row att-camera-controls">
               <label style="display:inline-flex;align-items:center;gap:0.45rem;font-weight:700;font-size:0.9rem;cursor:pointer;">
                 <input id="att-makeup-checkbox" type="checkbox" style="width:18px;height:18px;min-height:18px;" />
                 <span>حضور تعويض (ميك أب) لحصة غياب سابقة</span>
@@ -406,31 +487,89 @@
                   <option value="">اختر حصة الغياب المعوّضة...</option>
                 </select>
               </div>
+              <span id="att-camera-status-pill" class="badge badge-success att-cam-status hidden">
+                <span class="att-live-dot" aria-hidden="true"></span>
+                <span>الكاميرا مفتوحة — وضع المسح المستمر</span>
+              </span>
+              <button id="att-camera-torch-btn" type="button" class="btn btn-secondary btn-sm hidden">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <span>فلاش الكاميرا</span>
+              </button>
             </div>
 
             <div class="att-camera-box hidden">
               <video id="att-camera-video" playsinline muted></video>
+              <div class="att-camera-reticle" aria-hidden="true">
+                <span class="reticle-corner tl"></span>
+                <span class="reticle-corner tr"></span>
+                <span class="reticle-corner bl"></span>
+                <span class="reticle-corner br"></span>
+                <span class="reticle-laser"></span>
+              </div>
             </div>
 
             <div id="att-alert-banner" role="status" aria-live="assertive">
-              جاهز لاستقبال مسح الكارنيهات...
+              <span id="att-alert-text">جاهز للمسح الفوري — الكاميرا أو الاسكانر أو الكود اليدوي...</span>
+              <button id="att-alert-quick-collect-btn" type="button" class="btn btn-primary btn-sm hidden">تحصيل سريع الآن</button>
             </div>
           </div>
 
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>الكود</th>
-                  <th>اسم الطالب</th>
-                  <th>الحالة</th>
-                  <th>النوع</th>
-                  <th>وقت التسجيل</th>
-                  <th>حالة السداد</th>
-                </tr>
-              </thead>
-              <tbody id="att-records-tbody"></tbody>
-            </table>
+          <div id="att-view-tabs" class="tabs-bar" role="tablist" aria-label="عرض قوائم الحضور والسداد">
+            <button type="button" class="tab-btn is-active" data-att-tab="records" role="tab" aria-selected="true">سجل حضور الحصة</button>
+            <button type="button" class="tab-btn" data-att-tab="paid" role="tab" aria-selected="false">الطلاب الدافعون</button>
+            <button type="button" class="tab-btn" data-att-tab="unpaid" role="tab" aria-selected="false">غير دافعين / متأخرات</button>
+          </div>
+
+          <div id="att-panel-records" class="att-tab-panel">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>الكود</th>
+                    <th>اسم الطالب</th>
+                    <th>الحالة</th>
+                    <th>النوع</th>
+                    <th>وقت التسجيل</th>
+                    <th>حالة السداد</th>
+                  </tr>
+                </thead>
+                <tbody id="att-records-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="att-panel-paid" class="att-tab-panel hidden">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>الكود الدائم</th>
+                    <th>الطالب</th>
+                    <th>المجموعة</th>
+                    <th>الحالة</th>
+                    <th>الحضور اليوم</th>
+                  </tr>
+                </thead>
+                <tbody id="att-paid-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="att-panel-unpaid" class="att-tab-panel hidden">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>الكود الدائم</th>
+                    <th>الطالب</th>
+                    <th>المتأخرات</th>
+                    <th>الحضور اليوم</th>
+                    <th>إجراء</th>
+                  </tr>
+                </thead>
+                <tbody id="att-unpaid-tbody"></tbody>
+              </table>
+            </div>
           </div>
         </section>
 
@@ -459,6 +598,10 @@
             <div class="card">
               <div class="card-header"><h2 class="card-title">تسجيل دفعة سداد جديدة</h2></div>
               <form id="pay-form" class="form-grid">
+                <div class="field">
+                  <label for="pay-student-search">بحث سريع عن طالب</label>
+                  <input id="pay-student-search" type="search" placeholder="اكتب اسم الطالب أو الكود..." autocomplete="off" />
+                </div>
                 <div class="field">
                   <label for="pay-student-select">الطالب</label>
                   <select id="pay-student-select" required></select>
@@ -500,6 +643,18 @@
                 </thead>
                 <tbody id="bill-payments-tbody"></tbody>
               </table>
+            </div>
+
+            <div id="bill-pagination-bar" class="pagination-bar" aria-label="ترقيم صفحات المدفوعات">
+              <button id="bill-prev-page-btn" type="button" class="btn btn-secondary btn-sm">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                <span>السابق</span>
+              </button>
+              <span id="bill-page-info" class="pagination-info">صفحة 1 من 1</span>
+              <button id="bill-next-page-btn" type="button" class="btn btn-secondary btn-sm">
+                <span>التالي</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+              </button>
             </div>
           </div>
 
@@ -1317,6 +1472,10 @@
               <p class="view-subtitle">إدارة فريق العمل، سجل التدقيق، تصدير البيانات CSV، والنسخ الاحتياطية</p>
             </div>
             <div class="view-actions">
+              <button id="sec-backup-download-btn" type="button" class="btn btn-secondary">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>تحميل نسخة احتياطية كاملة (JSON)</span>
+              </button>
               <button id="sec-backup-btn" type="button" class="btn btn-primary">إنشاء نسخة احتياطية الآن</button>
             </div>
           </div>
@@ -1386,7 +1545,17 @@
             </div>
 
             <div class="card">
-              <div class="card-header"><h2 class="card-title">النسخ الاحتياطية المتاحة</h2></div>
+              <div class="card-header"><h2 class="card-title">النسخ الاحتياطية والاستعادة (JSON)</h2></div>
+              <div class="sec-restore-box">
+                <div class="field grow">
+                  <label for="sec-restore-file-input">استعادة من ملف نسخة احتياطية (<span class="ltr-num">.json</span>)</label>
+                  <input id="sec-restore-file-input" type="file" accept=".json,application/json" />
+                </div>
+                <button id="sec-restore-btn" type="button" class="btn btn-accent">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  <span>استعادة النسخة الاحتياطية</span>
+                </button>
+              </div>
               <div id="sec-backups-list" class="stack-list"></div>
             </div>
           </div>
@@ -1496,6 +1665,7 @@
               <label for="stu-status">الحالة</label>
               <select id="stu-status">
                 <option value="active">منتظم</option>
+                <option value="exempt">منحة / إعفاء</option>
                 <option value="suspended">موقوف</option>
                 <option value="dropped">منقطع</option>
               </select>
@@ -1559,27 +1729,30 @@
   <div id="id-card-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="id-card-modal-title">
     <div class="modal-dialog">
       <div class="modal-header">
-        <h3 id="id-card-modal-title">كارنيه الطالب (QR + باركود)</h3>
+        <h3 id="id-card-modal-title">كارنيه الطالب (QR + باركود دائم)</h3>
         <button type="button" class="btn btn-ghost btn-icon" data-close-modal aria-label="إغلاق">✕</button>
       </div>
       <div class="modal-body">
-        <div id="id-card-preview">
+        <div id="id-card-preview" class="cr80-card-surface">
           <div class="id-card-banner">
             <span id="id-card-center-name">سنتر برو</span>
             <span class="badge badge-neutral ltr-num">ID CARD</span>
           </div>
           <div class="id-card-content">
-            <div id="id-card-student-info"></div>
+            <div id="id-card-student-info" class="id-card-student-meta"></div>
             <div class="id-card-codes">
-              <div id="id-card-qr-svg"></div>
-              <div id="id-card-barcode-svg"></div>
+              <div id="id-card-qr-svg" class="id-card-qr-box" aria-label="رمز QR"></div>
+              <div id="id-card-barcode-svg" class="id-card-barcode-box" aria-label="الباركود الدائم Code-128"></div>
             </div>
           </div>
         </div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-close-modal>إغلاق</button>
-        <button id="id-card-print-btn" type="button" class="btn btn-primary">طباعة الكارنيه</button>
+        <button id="id-card-print-btn" type="button" class="btn btn-primary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          <span>طباعة الكارنيه</span>
+        </button>
       </div>
     </div>
   </div>
@@ -1601,20 +1774,140 @@
     </div>
   </div>
 
+  <!-- Modal 5: Quick Collect at Attendance Door (#att-quick-collect-modal) -->
+  <div id="att-quick-collect-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qc-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="qc-modal-title">تحصيل سريع على الباب</h3>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal aria-label="إغلاق">✕</button>
+      </div>
+      <form id="qc-form">
+        <div class="modal-body">
+          <input id="qc-student-id" type="hidden" />
+          <div class="qc-student-banner">
+            <span class="text-muted" style="font-size:0.8rem;">الطالب المحدد للتحصيل</span>
+            <div id="qc-student-name" class="qc-student-heading">—</div>
+          </div>
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="qc-amount">المبلغ المطلوب (ج.م)</label>
+              <input id="qc-amount" type="number" step="0.01" min="1" class="ltr-num" required />
+            </div>
+            <div class="field">
+              <label for="qc-method">طريقة الدفع</label>
+              <select id="qc-method">
+                <option value="cash">نقدي (كاش)</option>
+                <option value="vodafone_cash">فودافون كاش</option>
+                <option value="instapay">إنستاباي</option>
+                <option value="card">بطاقة بنكية</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>إلغاء</button>
+          <button id="qc-submit-btn" type="submit" class="btn btn-primary">تأكيد التحصيل وتحديث الحضور</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 6: Card Print Queue & A4 Batch Print (#cards-queue-modal) -->
+  <div id="cards-queue-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cards-queue-modal-title">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-header">
+        <div class="cards-modal-title-group">
+          <h3 id="cards-queue-modal-title">قائمة طباعة الكروت والدفعات A4</h3>
+          <span class="badge badge-primary">في القائمة: <strong id="cards-queue-count-label" class="ltr-num">0</strong></span>
+        </div>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal aria-label="إغلاق">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="cards-queue-controls">
+          <div class="field cards-fee-field">
+            <label for="cards-queue-fee-input">رسوم الكارت (ج.م)</label>
+            <input id="cards-queue-fee-input" type="number" min="0" step="1" class="ltr-num" value="30" />
+          </div>
+          <div class="field grow cards-quick-search-wrap">
+            <label for="cards-quick-search-input">إضافة سريعة لطالب دافع إلى قائمة الطباعة</label>
+            <input id="cards-quick-search-input" type="search" placeholder="ابحث بالاسم أو الكود أو الباركود الدائم..." autocomplete="off" />
+            <div id="cards-quick-search-results" class="cards-quick-results hidden" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>الطالب</th>
+                <th>الصف / المجموعة</th>
+                <th>الباركود الدائم</th>
+                <th>مرات الطباعة</th>
+                <th>إزالة</th>
+              </tr>
+            </thead>
+            <tbody id="cards-queue-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="cards-queue-actions-bar">
+          <button id="cards-preview-a4-btn" type="button" class="btn btn-primary">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            <span>معاينة وطباعة الدفعة A4</span>
+          </button>
+          <button id="cards-confirm-printed-btn" type="button" class="btn btn-accent">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            <span>تأكيد تمام الطباعة وتصفير القائمة</span>
+          </button>
+        </div>
+
+        <div id="cards-a4-preview-wrap" class="cards-a4-preview-wrap hidden" aria-label="معاينة ورقة طباعة A4"></div>
+
+        <div class="cards-history-section">
+          <h4 class="cards-history-title">سجل دفعات الطباعة السابقة</h4>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>رقم الدفعة</th>
+                  <th>العدد</th>
+                  <th>التاريخ</th>
+                  <th>بواسطة</th>
+                  <th>النوع</th>
+                </tr>
+              </thead>
+              <tbody id="cards-batches-history-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal>إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dedicated Top-Level A4 Card Batch Print Sheet (#cards-a4-print-sheet) -->
+  <section id="cards-a4-print-sheet" class="cards-a4-print-sheet" aria-label="ورقة طباعة الكروت A4"></section>
+
   <!-- Application Scripts -->
-  <script src="/js/core.js?v=20261217b"></script>
-  <script src="/js/barcode-qr.js?v=20261217b"></script>
-  <script src="/js/modules/students.js?v=20261217b"></script>
-  <script src="/js/modules/attendance.js?v=20261217b"></script>
-  <script src="/js/modules/billing.js?v=20261217b"></script>
-  <script src="/js/modules/exams.js?v=20261217b"></script>
-  <script src="/js/modules/rooms.js?v=20261217b"></script>
-  <script src="/js/modules/inventory.js?v=20261217b"></script>
-  <script src="/js/modules/hr.js?v=20261217b"></script>
-  <script src="/js/modules/crm.js?v=20261217b"></script>
-  <script src="/js/modules/branches.js?v=20261217b"></script>
-  <script src="/js/modules/insights.js?v=20261217b"></script>
-  <script src="/js/modules/security.js?v=20261217b"></script>
-  <script src="/js/app.js?v=20261217b"></script>
+  <script src="/js/core.js?v=20261227a"></script>
+  <script src="/js/indexeddb.js?v=20261227a"></script>
+  <script src="/js/vendor/barcode-decoder.min.js?v=20261227a"></script>
+  <script src="/js/barcode-decoder.js?v=20261227a"></script>
+  <script src="/js/barcode-qr.js?v=20261227a"></script>
+  <script src="/js/modules/cards.js?v=20261227a"></script>
+  <script src="/js/modules/students.js?v=20261227a"></script>
+  <script src="/js/modules/attendance.js?v=20261227a"></script>
+  <script src="/js/modules/billing.js?v=20261227a"></script>
+  <script src="/js/modules/exams.js?v=20261227a"></script>
+  <script src="/js/modules/rooms.js?v=20261227a"></script>
+  <script src="/js/modules/inventory.js?v=20261227a"></script>
+  <script src="/js/modules/hr.js?v=20261227a"></script>
+  <script src="/js/modules/crm.js?v=20261227a"></script>
+  <script src="/js/modules/branches.js?v=20261227a"></script>
+  <script src="/js/modules/insights.js?v=20261227a"></script>
+  <script src="/js/modules/security.js?v=20261227a"></script>
+  <script src="/js/app.js?v=20261227a"></script>
 </body>
 </html>

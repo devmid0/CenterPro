@@ -1,15 +1,15 @@
 import { PLANS, ALL_MODULES } from '../config.js';
 import { withTransaction } from '../db/tx.js';
-import { appendAuditLog } from '../security/audit.js';
 import { buildCookieHeader, hashPassword, signToken } from '../security/crypto.js';
 import { HttpError } from '../security/rbac.js';
 import { isValidHexColor, normalizeSlug } from '../security/sanitize.js';
 import { getEffectiveModules } from '../services/modules.js';
+import { provisionTenantCore } from '../services/tenant-provisioning.js';
 import { readJsonBody, sendJson } from './http.js';
 
 const RESERVED_SLUGS = new Set(['api', 'c', 'css', 'js', 'sw', 'app', 'portal', 'index', 'admin', 'uploads', 'data']);
 
-export async function handleSaasRoutes({ req, res, db, pathname }) {
+export async function handleSaasRoutes({ req, res, db, pathname, internalRpc }) {
   if (req.method === 'GET' && pathname === '/api/saas/demos') {
     const demos = db.prepare(`
       SELECT id, slug, brand_name, subject, whatsapp, primary_color, accent_color, plan
@@ -122,64 +122,63 @@ export async function handleSaasRoutes({ req, res, db, pathname }) {
 
     const passHash = hashPassword(ownerPassword);
 
-    const created = withTransaction(db, () => {
-      const tenantId = db.prepare(`
-        INSERT INTO tenants (slug, brand_name, subject, whatsapp, primary_color, accent_color, plan, module_overrides, is_demo, subscription_status, subscription_expires_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 'active', date('now', '+30 days'))
-      `).run(slug, brandName, subject, whatsapp, primaryColor, accentColor, plan, JSON.stringify(overrides)).lastInsertRowid;
+    const provisionPayload = {
+      slug,
+      brandName,
+      subject,
+      whatsapp,
+      primaryColor,
+      accentColor,
+      plan,
+      moduleOverrides: overrides,
+      isDemo: 0,
+      subscriptionStatus: 'active',
+      branchNames,
+      ownerName,
+      ownerUsername,
+      ownerPasswordHash: passHash,
+      auditAction: 'TENANT_REGISTERED',
+    };
 
-      let firstBranchId = null;
-      for (const bName of branchNames) {
-        const bId = db.prepare(`
-          INSERT INTO branches (tenant_id, name, address, phone)
-          VALUES (?, ?, ?, ?)
-        `).run(tenantId, bName, bName, whatsapp).lastInsertRowid;
-        if (!firstBranchId) firstBranchId = bId;
+    const created = provisionTenantCore(db, provisionPayload);
+
+    let sessionTenantId = Number(created.tenant.id);
+    let sessionUserId = Number(created.user.id);
+    let sessionBranchId = Number(created.user.branch_id);
+    let sessionTv = Number(created.user.token_version || 1);
+
+    if (internalRpc?.provisionTenant) {
+      try {
+        const remote = await internalRpc.provisionTenant(slug, {
+          ...provisionPayload,
+          explicitTenantId: created.tenant.id,
+        });
+        if (remote?.tenant?.id && remote?.user?.id) {
+          sessionTenantId = Number(remote.tenant.id);
+          sessionUserId = Number(remote.user.id);
+          sessionBranchId = Number(remote.user.branch_id ?? sessionBranchId);
+          sessionTv = Number(remote.user.token_version || 1);
+        }
+      } catch (err) {
+        withTransaction(db, () => {
+          db.prepare('DELETE FROM tenants WHERE id = ?').run(created.tenant.id);
+        });
+        throw err;
       }
+    }
 
-      const ownerId = db.prepare(`
-        INSERT INTO users (tenant_id, branch_id, full_name, username, password_hash, role, payout_mode, payout_value)
-        VALUES (?, ?, ?, ?, ?, 'owner', 'fixed', 0)
-      `).run(tenantId, firstBranchId, ownerName, ownerUsername, passHash).lastInsertRowid;
-
-      const roomId = db.prepare(`
-        INSERT INTO rooms (tenant_id, branch_id, name, capacity, floor, equipment)
-        VALUES (?, ?, 'القاعة الرئيسية 1', 50, 'الدور الأول', 'سبورة + بروجكتور')
-      `).run(tenantId, firstBranchId).lastInsertRowid;
-
-      db.prepare(`
-        INSERT INTO groups (tenant_id, branch_id, room_id, instructor_id, name, grade, max_capacity, monthly_fee)
-        VALUES (?, ?, ?, ?, 'المجموعة الأولى — عام', '3 ثانوي', 50, 350)
-      `).run(tenantId, firstBranchId, roomId, ownerId);
-
-      const welcomeBody = `أهلاً بالطالب {student_name} في ${brandName} — نتمنى لك عاماً دراسياً موفقاً.`;
-      db.prepare(`
-        INSERT INTO crm_templates (tenant_id, title, category, body)
-        VALUES (?, 'رسالة ترحيب بالانضمام', 'general', ?)
-      `).run(tenantId, welcomeBody);
-
-      appendAuditLog(db, {
-        tenantId,
-        userId: ownerId,
-        username: ownerUsername,
-        action: 'TENANT_REGISTERED',
-        entity: 'tenants',
-        entityId: tenantId,
-        details: { slug, plan, branches: branchNames.length },
-      });
-
-      const tenant = db.prepare('SELECT * FROM tenants WHERE id = ?').get(tenantId);
-      const user = db.prepare('SELECT id, tenant_id, branch_id, full_name, username, role FROM users WHERE id = ?').get(ownerId);
-      return { tenant, user };
+    const token = signToken({
+      kind: 'staff',
+      tenantId: sessionTenantId,
+      userId: sessionUserId,
+      tv: sessionTv,
     });
-
-    const token = signToken({ kind: 'staff', tenantId: created.tenant.id, userId: created.user.id });
     return sendJson(
       res,
       201,
       {
         tenant: {
-          id: created.tenant.id,
+          id: sessionTenantId,
           slug: created.tenant.slug,
           brandName: created.tenant.brand_name,
           plan: created.tenant.plan,
@@ -187,7 +186,14 @@ export async function handleSaasRoutes({ req, res, db, pathname }) {
           accentColor: created.tenant.accent_color,
           effectiveModules: getEffectiveModules(created.tenant),
         },
-        user: created.user,
+        user: {
+          id: sessionUserId,
+          tenant_id: sessionTenantId,
+          branch_id: sessionBranchId,
+          full_name: created.user.full_name,
+          username: created.user.username,
+          role: created.user.role,
+        },
         redirectUrl: `/c/${created.tenant.slug}`,
       },
       { 'Set-Cookie': buildCookieHeader('cp_staff_session', token) }

@@ -1,12 +1,13 @@
 import { ALL_MODULES, PLANS, ROLE_LABELS_AR } from '../config.js';
 import { appendAuditLog } from '../security/audit.js';
 import { buildCookieHeader, clearCookieHeader, parseCookies, signToken, verifyPassword, verifyToken } from '../security/crypto.js';
+import { checkAndConsumeAuthLimit, extractClientIp, resetAuthLimit } from '../security/rate-limit.js';
 import { HttpError, requireAuth, requireRole, resolveTenantBranchId } from '../security/rbac.js';
 import { getEffectiveModules } from '../services/modules.js';
 import { getOpenShift } from '../services/billing.js';
 import { readJsonBody, sendJson } from './http.js';
 
-export async function handleAuthAndTenantRoutes({ req, res, db, tenant, subpath }) {
+export async function handleAuthAndTenantRoutes({ req, res, db, tenant, subpath, internalRpc }) {
   if (req.method === 'GET' && subpath === '/bootstrap') {
     const planMeta = PLANS[tenant.plan] || PLANS.pro;
     const effectiveModules = getEffectiveModules(tenant);
@@ -27,10 +28,13 @@ export async function handleAuthAndTenantRoutes({ req, res, db, tenant, subpath 
     const payload = verifyToken(rawToken);
     let authUser = null;
     if (payload && payload.kind === 'staff' && Number(payload.tenantId) === Number(tenant.id)) {
-      authUser = db.prepare(`
-        SELECT id, tenant_id, branch_id, full_name, username, role, payout_mode, payout_value
+      const candidate = db.prepare(`
+        SELECT id, tenant_id, branch_id, full_name, username, role, payout_mode, payout_value, token_version
         FROM users WHERE id = ? AND tenant_id = ? AND is_active = 1
       `).get(payload.userId, tenant.id);
+      if (candidate && Number(payload.tv || 1) === Number(candidate.token_version || 1)) {
+        authUser = candidate;
+      }
     }
 
     const baseInfo = {
@@ -68,10 +72,11 @@ export async function handleAuthAndTenantRoutes({ req, res, db, tenant, subpath 
     `).all(tenant.id);
     const openShift = getOpenShift(db, tenant.id, authUser.branch_id);
 
+    const { token_version: _tv, ...safeUser } = authUser;
     return sendJson(res, 200, {
       ...baseInfo,
       authenticated: true,
-      user: { ...authUser, roleAr: ROLE_LABELS_AR[authUser.role] || authUser.role },
+      user: { ...safeUser, roleAr: ROLE_LABELS_AR[authUser.role] || authUser.role },
       branches,
       groups,
       openShift: openShift || null,
@@ -86,6 +91,10 @@ export async function handleAuthAndTenantRoutes({ req, res, db, tenant, subpath 
       throw new HttpError(400, 'MISSING_CREDENTIALS', 'يرجى إدخال اسم المستخدم وكلمة المرور');
     }
 
+    const ip = extractClientIp(req);
+    const rateKey = `staff:${tenant.slug}:${ip}:${username.toLowerCase()}`;
+    checkAndConsumeAuthLimit(db, rateKey, { maxAttempts: 6, windowSeconds: 300, blockSeconds: 300 });
+
     const user = db.prepare(`
       SELECT * FROM users WHERE tenant_id = ? AND LOWER(username) = LOWER(?) AND is_active = 1
     `).get(tenant.id, username);
@@ -94,7 +103,14 @@ export async function handleAuthAndTenantRoutes({ req, res, db, tenant, subpath 
       throw new HttpError(401, 'INVALID_CREDENTIALS', 'اسم المستخدم أو كلمة المرور غير صحيحة');
     }
 
-    const token = signToken({ kind: 'staff', tenantId: tenant.id, userId: user.id });
+    resetAuthLimit(db, rateKey);
+
+    const token = signToken({
+      kind: 'staff',
+      tenantId: tenant.id,
+      userId: user.id,
+      tv: Number(user.token_version || 1),
+    });
     appendAuditLog(db, {
       tenantId: tenant.id,
       userId: user.id,
@@ -136,6 +152,29 @@ export async function handleAuthAndTenantRoutes({ req, res, db, tenant, subpath 
     );
   }
 
+  if (req.method === 'POST' && subpath === '/auth/logout-all') {
+    const user = requireAuth(req, db, tenant);
+    db.prepare('UPDATE users SET token_version = token_version + 1 WHERE id = ? AND tenant_id = ?')
+      .run(user.id, tenant.id);
+
+    appendAuditLog(db, {
+      tenantId: tenant.id,
+      userId: user.id,
+      username: user.username,
+      action: 'STAFF_LOGOUT_ALL',
+      entity: 'users',
+      entityId: user.id,
+      details: {},
+    });
+
+    return sendJson(
+      res,
+      200,
+      { authenticated: false, revokedAll: true },
+      { 'Set-Cookie': clearCookieHeader('cp_staff_session') }
+    );
+  }
+
   if (req.method === 'PUT' && subpath === '/package') {
     const user = requireAuth(req, db, tenant);
     requireRole(user, 'owner', 'admin');
@@ -164,6 +203,13 @@ export async function handleAuthAndTenantRoutes({ req, res, db, tenant, subpath 
 
     const updatedTenant = db.prepare('SELECT * FROM tenants WHERE id = ?').get(tenant.id);
     const effectiveModules = getEffectiveModules(updatedTenant);
+
+    if (internalRpc?.syncTenantToPrimary) {
+      await internalRpc.syncTenantToPrimary(updatedTenant.slug, {
+        plan: updatedTenant.plan,
+        module_overrides: updatedTenant.module_overrides,
+      }).catch(() => {});
+    }
 
     appendAuditLog(db, {
       tenantId: tenant.id,
@@ -197,9 +243,15 @@ export async function handleAuthAndTenantRoutes({ req, res, db, tenant, subpath 
     const brParams = branchId ? [tenant.id, branchId] : [tenant.id];
 
     const totalStudents = Number(db.prepare(`SELECT COUNT(*) AS c FROM students WHERE tenant_id = ? ${brStuClause}`).get(...brParams)?.c || 0);
-    const activeStudents = Number(db.prepare(`SELECT COUNT(*) AS c FROM students WHERE tenant_id = ? AND status = 'active' ${brStuClause}`).get(...brParams)?.c || 0);
+    const activeStudents = Number(db.prepare(`SELECT COUNT(*) AS c FROM students WHERE tenant_id = ? AND status IN ('active', 'exempt') ${brStuClause}`).get(...brParams)?.c || 0);
     const totalCollected = Number(db.prepare(`SELECT COALESCE(SUM(amount), 0) AS s FROM payments WHERE tenant_id = ? ${brStuClause}`).get(...brParams)?.s || 0);
-    const overdueBalance = Number(db.prepare(`SELECT COALESCE(SUM(amount - paid_amount), 0) AS s FROM invoices WHERE tenant_id = ? AND status IN ('unpaid', 'partial') ${brStuClause}`).get(...brParams)?.s || 0);
+    const overdueBalance = Number(db.prepare(`
+      SELECT COALESCE(SUM(i.amount - i.paid_amount), 0) AS s
+      FROM invoices i
+      JOIN students s ON s.id = i.student_id
+      WHERE i.tenant_id = ? AND i.status IN ('unpaid', 'partial') AND s.status != 'exempt'
+        ${branchId ? 'AND i.branch_id = ?' : ''}
+    `).get(...brParams)?.s || 0);
 
     const todayPresent = Number(db.prepare(`
       SELECT COUNT(*) AS c

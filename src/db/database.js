@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ensureSchemaMigrations, withTransaction } from './tx.js';
+import { ensurePreSchemaMigrations, ensureSchemaMigrations, withTransaction } from './tx.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -23,6 +23,7 @@ export function openDatabase(dbPath) {
   db.exec('PRAGMA busy_timeout = 5000;');
 
   const schemaSql = fs.readFileSync(SCHEMA_PATH, 'utf8');
+  ensurePreSchemaMigrations(db);
   db.exec(schemaSql);
   ensureSchemaMigrations(db);
   return db;

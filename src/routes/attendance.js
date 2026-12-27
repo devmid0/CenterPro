@@ -1,7 +1,20 @@
 import { appendAuditLog } from '../security/audit.js';
-import { HttpError, requireAuth, requireModule, requirePermission, resolveTenantBranchId } from '../security/rbac.js';
+import {
+  hasPermission,
+  HttpError,
+  requireAuth,
+  requireModule,
+  requirePermission,
+  resolveTenantBranchId,
+} from '../security/rbac.js';
 import { parsePositiveInt } from '../security/sanitize.js';
-import { scanStudentAttendance, sweepSessionAbsentees } from '../services/attendance.js';
+import {
+  getAttendanceRoster,
+  getSessionPaymentSummaryData,
+  quickCollectAtDoor,
+  scanStudentAttendance,
+  sweepSessionAbsentees,
+} from '../services/attendance.js';
 import { readJsonBody, sendJson } from './http.js';
 
 export async function handleAttendanceRoutes({ req, res, db, tenant, subpath }) {
@@ -9,6 +22,22 @@ export async function handleAttendanceRoutes({ req, res, db, tenant, subpath }) 
 
   const user = requireAuth(req, db, tenant);
   requireModule(tenant, 'attendance');
+
+  if (req.method === 'GET' && subpath === '/attendance/roster') {
+    requirePermission(user, 'attendance:read');
+    const url = new URL(req.url, 'http://localhost');
+    const branchIdParam = url.searchParams.get('branchId');
+    const branchId = branchIdParam && branchIdParam !== 'all'
+      ? resolveTenantBranchId(db, tenant.id, branchIdParam)
+      : null;
+
+    const students = getAttendanceRoster(db, tenant.id, branchId);
+    return sendJson(res, 200, {
+      tenantSlug: tenant.slug,
+      generatedAt: new Date().toISOString(),
+      students,
+    });
+  }
 
   if (req.method === 'GET' && subpath === '/attendance/sessions') {
     requirePermission(user, 'attendance:read');
@@ -80,34 +109,16 @@ export async function handleAttendanceRoutes({ req, res, db, tenant, subpath }) 
   if (req.method === 'GET' && sessRecordsMatch) {
     requirePermission(user, 'attendance:read');
     const sessionId = Number(sessRecordsMatch[1]);
-    const session = db.prepare('SELECT * FROM attendance_sessions WHERE id = ? AND tenant_id = ?').get(sessionId, tenant.id);
-    if (!session) {
-      throw new HttpError(404, 'SESSION_NOT_FOUND', 'الحصة غير موجودة');
-    }
+    const summaryData = getSessionPaymentSummaryData(db, tenant.id, sessionId);
+    return sendJson(res, 200, summaryData);
+  }
 
-    const records = db.prepare(`
-      SELECT ar.*, s.student_code, s.full_name, s.phone, s.father_phone,
-        COALESCE((
-          SELECT SUM(i.amount - i.paid_amount)
-          FROM invoices i
-          WHERE i.tenant_id = ar.tenant_id AND i.student_id = ar.student_id AND i.status IN ('unpaid', 'partial') AND date(i.due_date) <= date('now')
-        ), 0) AS overdue_balance
-      FROM attendance_records ar
-      JOIN students s ON s.id = ar.student_id
-      WHERE ar.tenant_id = ? AND ar.session_id = ?
-      ORDER BY ar.scanned_at DESC, ar.id DESC
-    `).all(tenant.id, sessionId);
-
-    const openAbsences = db.prepare(`
-      SELECT ar.session_id, ats.title AS session_title, ats.session_date, s.id AS student_id, s.student_code, s.full_name
-      FROM attendance_records ar
-      JOIN attendance_sessions ats ON ats.id = ar.session_id
-      JOIN students s ON s.id = ar.student_id
-      WHERE ar.tenant_id = ? AND ar.status = 'absent'
-      ORDER BY ats.session_date DESC
-    `).all(tenant.id);
-
-    return sendJson(res, 200, { session, records, openAbsences });
+  const sessPaySummaryMatch = /^\/attendance\/sessions\/(\d+)\/payment-summary$/.exec(subpath);
+  if (req.method === 'GET' && sessPaySummaryMatch) {
+    requirePermission(user, 'attendance:read');
+    const sessionId = Number(sessPaySummaryMatch[1]);
+    const summaryData = getSessionPaymentSummaryData(db, tenant.id, sessionId);
+    return sendJson(res, 200, summaryData);
   }
 
   if (req.method === 'GET' && subpath === '/attendance/absences') {
@@ -123,8 +134,8 @@ export async function handleAttendanceRoutes({ req, res, db, tenant, subpath }) 
     `;
     const params = [tenant.id];
     if (identifier) {
-      sql += ' AND (UPPER(s.student_code) = UPPER(?) OR CAST(s.id AS TEXT) = ?)';
-      params.push(identifier, identifier);
+      sql += ' AND (UPPER(s.permanent_barcode) = UPPER(?) OR UPPER(s.student_code) = UPPER(?) OR CAST(s.id AS TEXT) = ?)';
+      params.push(identifier, identifier, identifier);
     }
     sql += ' ORDER BY ats.session_date DESC';
     const absences = db.prepare(sql).all(...params);
@@ -140,6 +151,7 @@ export async function handleAttendanceRoutes({ req, res, db, tenant, subpath }) 
     }
     const result = scanStudentAttendance(db, {
       tenantId: tenant.id,
+      tenantSlug: tenant.slug,
       userId: user.id,
       username: user.username,
       sessionId,
@@ -148,6 +160,29 @@ export async function handleAttendanceRoutes({ req, res, db, tenant, subpath }) 
       makeupForSessionId: body.makeupForSessionId ? Number(body.makeupForSessionId) : null,
     });
     return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'POST' && subpath === '/attendance/quick-collect') {
+    if (!hasPermission(user.role, 'attendance:collect') && !hasPermission(user.role, 'billing:collect')) {
+      throw new HttpError(403, 'FORBIDDEN_ROLE', 'صلاحيات حسابك لا تسمح بهذه العملية');
+    }
+    const body = await readJsonBody(req);
+    const studentId = parsePositiveInt(body.studentId);
+    if (!studentId) {
+      throw new HttpError(400, 'INVALID_STUDENT', 'يرجى تحديد الطالب');
+    }
+    const sessionId = body.sessionId ? parsePositiveInt(body.sessionId) : null;
+    const result = quickCollectAtDoor(db, {
+      tenantId: tenant.id,
+      userId: user.id,
+      username: user.username,
+      studentId,
+      sessionId,
+      amount: body.amount,
+      method: String(body.method || 'cash').trim(),
+      notes: String(body.notes || '').trim(),
+    });
+    return sendJson(res, 201, result);
   }
 
   const sweepMatch = /^\/attendance\/sessions\/(\d+)\/sweep$/.exec(subpath);

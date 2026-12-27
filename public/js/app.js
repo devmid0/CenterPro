@@ -34,11 +34,11 @@
       document.getElementById(id)?.classList.add('hidden');
     },
     printTarget(bodyClass) {
-      document.body.classList.remove('print-receipt', 'print-id-card', 'print-exam-forms');
+      document.body.classList.remove('print-receipt', 'print-id-card', 'print-exam-forms', 'print-card-batch');
       if (bodyClass) document.body.classList.add(bodyClass);
       window.print();
       setTimeout(() => {
-        document.body.classList.remove('print-receipt', 'print-id-card', 'print-exam-forms');
+        document.body.classList.remove('print-receipt', 'print-id-card', 'print-exam-forms', 'print-card-batch');
       }, 400);
     },
     refreshBootstrap: bootstrap,
@@ -287,6 +287,9 @@
 
       applySidebarLockStates();
       CP.updateOfflineBadge(slug);
+      CP.hydrateOfflineQueue?.(slug);
+      Mods.cards?.init?.();
+      Mods.cards?.refreshQueueBadge?.();
 
       authScreen?.classList.add('hidden');
       workspaceShell?.classList.remove('hidden');

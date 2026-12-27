@@ -37,9 +37,9 @@ export function requireSuperAdmin(req, db) {
   if (!payload || payload.kind !== 'superadmin' || !payload.adminId) {
     throw new HttpError(401, 'UNAUTHORIZED', 'يرجى تسجيل الدخول بحساب مالك المنصة أولاً');
   }
-  const admin = db.prepare('SELECT id, username, full_name, created_at FROM platform_admins WHERE id = ?').get(payload.adminId);
-  if (!admin) {
-    throw new HttpError(401, 'UNAUTHORIZED', 'حساب مالك المنصة غير موجود');
+  const admin = db.prepare('SELECT id, username, full_name, token_version, created_at FROM platform_admins WHERE id = ?').get(payload.adminId);
+  if (!admin || Number(payload.tv || 1) !== Number(admin.token_version || 1)) {
+    throw new HttpError(401, 'UNAUTHORIZED', 'انتهت صلاحية الجلسة — يرجى تسجيل الدخول مجدداً');
   }
   return admin;
 }
@@ -59,9 +59,9 @@ export function requireAuth(req, db, tenant) {
   if (!payload || payload.kind !== 'staff' || Number(payload.tenantId) !== Number(tenant.id)) {
     throw new HttpError(401, 'UNAUTHORIZED', 'يرجى تسجيل الدخول أولاً');
   }
-  const user = db.prepare('SELECT id, tenant_id, branch_id, full_name, username, role, payout_mode, payout_value, is_active FROM users WHERE id = ? AND tenant_id = ?').get(payload.userId, tenant.id);
-  if (!user || !user.is_active) {
-    throw new HttpError(401, 'UNAUTHORIZED', 'الحساب غير نشط أو غير موجود');
+  const user = db.prepare('SELECT id, tenant_id, branch_id, full_name, username, role, payout_mode, payout_value, is_active, token_version FROM users WHERE id = ? AND tenant_id = ?').get(payload.userId, tenant.id);
+  if (!user || !user.is_active || Number(payload.tv || 1) !== Number(user.token_version || 1)) {
+    throw new HttpError(401, 'UNAUTHORIZED', 'انتهت صلاحية الجلسة أو الحساب غير نشط');
   }
   return user;
 }
@@ -92,9 +92,13 @@ export function requirePortalAuth(req, db, tenant) {
   if (!payload || payload.kind !== 'portal' || Number(payload.tenantId) !== Number(tenant.id)) {
     throw new HttpError(401, 'PORTAL_UNAUTHORIZED', 'يرجى تسجيل الدخول لبوابة الطالب أولاً');
   }
-  const student = db.prepare('SELECT * FROM students WHERE id = ? AND tenant_id = ?').get(payload.studentId, tenant.id);
-  if (!student) {
-    throw new HttpError(401, 'PORTAL_UNAUTHORIZED', 'ملف الطالب غير موجود');
+  const student = db.prepare(`
+    SELECT id, tenant_id, branch_id, group_id, student_code, full_name, grade, track, school,
+           phone, father_phone, mother_phone, address, notes, status, token_version, created_at
+    FROM students WHERE id = ? AND tenant_id = ?
+  `).get(payload.studentId, tenant.id);
+  if (!student || Number(payload.tv || 1) !== Number(student.token_version || 1)) {
+    throw new HttpError(401, 'PORTAL_UNAUTHORIZED', 'انتهت صلاحية جلسة بوابة الطالب — يرجى تسجيل الدخول مجدداً');
   }
   return student;
 }
