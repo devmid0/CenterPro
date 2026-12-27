@@ -152,7 +152,7 @@ export class CenterProStore extends DurableObject {
           pathname,
           secret: runtimeState.secret,
         });
-        if (!handled) {
+        if (handled === false) {
           sendJson(res, 404, { error: { code: 'NOT_FOUND', message: 'المسار الداخلي غير موجود' } });
         }
         return;
